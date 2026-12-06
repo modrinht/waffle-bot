@@ -28,11 +28,11 @@ import {
   saveSettings,
   setMeta
 } from '../core/db.js';
-import { EMOJI_NAMES } from '../core/settings.js';
+import { EMOJI_NAMES, durationToMs, isDuration } from '../core/settings.js';
 import { ensureWaffleAdminRole, uploadWaffleEmojis } from '../core/assets.js';
 import { sendBroadcast } from '../features/webhook.js';
 import { postTicketPanel } from '../features/tickets.js';
-import { endGiveaway, rerollGiveaway } from '../features/giveaways.js';
+import { endGiveaway, rerollGiveaway, resolvePresetWinner } from '../features/giveaways.js';
 import { levelSummary } from '../features/levels.js';
 import { postPromotionPanel, weekKey } from '../features/points.js';
 import { aiReady, clearHistory, runAssistant } from '../features/ai.js';
@@ -42,10 +42,11 @@ import { postNotifierPanel } from '../features/notifier.js';
 import { postWafflepotPanel } from '../features/honeypot.js';
 import { postDonutStatsPanel } from '../features/donutstats.js';
 import { ensureFeatureChannels } from '../features/channels.js';
+import { scheduleSettingsBackup } from '../features/levelbackup.js';
 import { generateServer, generatorStatus, getLastRun, undoGeneration } from '../features/generator.js';
 import { syncGuildStickies } from '../features/sticky.js';
 import { commands } from '../commands/index.js';
-import { welcomePayload } from '../core/panels.js';
+import { giveawayComponents, giveawayEmbed, welcomePayload } from '../core/panels.js';
 import { renderWelcomeCard } from '../core/cards.js';
 import { AttachmentBuilder } from 'discord.js';
 import { SqliteSessionStore } from './session-store.js';
@@ -615,7 +616,8 @@ export function createApp() {
         ends_at: giveaway.ends_at,
         ended: Boolean(giveaway.ended),
         channel_id: giveaway.channel_id,
-        host_id: giveaway.host_id
+        host_id: giveaway.host_id,
+        forced_winner: giveaway.forced_winner || ''
       }));
       const levels = listLevels(id, 50).map((row) => ({ userId: row.user_id, ...levelSummary(row) }));
       const reactionRoles = listReactionRolePanels(id).map((panel) => ({
@@ -701,6 +703,11 @@ export function createApp() {
           );
           synced = true;
         }
+      }
+      if (!req.session.demo) {
+        const client = getClient();
+        const guild = client?.isReady() ? client.guilds.cache.get(req.params.id) : null;
+        if (guild) scheduleSettingsBackup(guild);
       }
       res.json({ ok: true, settings, synced });
     })
@@ -866,6 +873,80 @@ export function createApp() {
       if (!guild) return;
       const result = await sendBroadcast(getClient(), guild, { ...req.body, userId: req.session.user.id });
       res.json({ ok: true, url: result.message.url, viaWebhook: result.viaWebhook });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/giveaways',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const settings = getSettings(req.params.id);
+      const prize = String(req.body?.prize || '').trim().slice(0, 200);
+      if (!prize) return res.status(400).json({ error: 'Enter a prize.' });
+      const title = String(req.body?.title || 'Giveaway').trim().slice(0, 80) || 'Giveaway';
+      const winners = Math.min(20, Math.max(1, Math.round(Number(req.body?.winners) || 1)));
+      const duration = String(req.body?.duration || settings.giveaways.defaultDuration || '4d')
+        .trim()
+        .toLowerCase();
+      if (!isDuration(duration)) {
+        return res.status(400).json({ error: 'Duration must look like 30m, 12h or 4d.' });
+      }
+      const ms = durationToMs(duration);
+      if (ms < 60_000 || ms > 30 * 86_400_000) {
+        return res.status(400).json({ error: 'Duration must be between 1 minute and 30 days.' });
+      }
+      const channelId = String(req.body?.channelId || settings.giveaways.channelId || '').trim();
+      const channel = channelId ? await guild.channels.fetch(channelId).catch(() => null) : null;
+      if (!channel?.isTextBased?.()) {
+        return res.status(400).json({ error: 'Pick a text channel for the giveaway.' });
+      }
+      let forcedWinner = null;
+      if (String(req.body?.winnerId || '').trim()) {
+        const preset = await resolvePresetWinner(guild, req.body.winnerId);
+        if (preset.error) return res.status(400).json({ error: preset.error });
+        forcedWinner = preset.userId;
+      }
+      const id = createGiveaway({
+        guildId: guild.id,
+        channelId: channel.id,
+        hostId: req.session.user.id,
+        title,
+        prize,
+        winners,
+        endsAt: Date.now() + ms,
+        forcedWinner
+      });
+      const giveaway = getGiveaway(id);
+      const hostMember = await guild.members.fetch(req.session.user.id).catch(() => null);
+      const embed = giveawayEmbed(guild, settings, giveaway, {
+        count: 0,
+        hostName: hostMember?.displayName || req.session.user.username
+      });
+      const pingRole = settings.giveaways.pingRoleId;
+      const message = await channel
+        .send({
+          content: pingRole ? `<@&${pingRole}>` : undefined,
+          embeds: [embed],
+          components: giveawayComponents(guild, giveaway),
+          allowedMentions: { roles: pingRole ? [pingRole] : [] }
+        })
+        .catch(() => null);
+      if (!message) {
+        return res.status(400).json({ error: 'I could not post the giveaway. Check my Send Messages permission there.' });
+      }
+      setGiveawayMessage(id, message.id);
+      addAudit({
+        guildId: guild.id,
+        kind: 'command',
+        actorId: req.session.user.id,
+        summary: `Giveaway started from the dashboard in #${channel.name}`
+      });
+      res.json({ ok: true, id, url: message.url, forced: Boolean(forcedWinner) });
     })
   );
 

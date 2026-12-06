@@ -15,6 +15,7 @@ import {
 import { durationToMs, isDuration } from '../core/settings.js';
 import { giveawayComponents, giveawayEmbed } from '../core/panels.js';
 import { jailMember, releaseJail } from './jail.js';
+import { resolvePresetWinner } from './giveaways.js';
 import { createRolePanel, resolveEmoji } from './reactionroles.js';
 import { removeSticky, postSticky } from './sticky.js';
 import { postTicketPanel } from './tickets.js';
@@ -714,7 +715,7 @@ export const TOOLS = [
     function: {
       name: 'create_giveaway',
       description:
-        'Start a giveaway with an Enter button that picks winners automatically. Use for "giveaway for Nitro, 1 winner, 2 days".',
+        'Start a giveaway with an Enter button that picks winners automatically. Use for "giveaway for Nitro, 1 winner, 2 days". If the host wants a specific member to win, pass winner_id with their user ID.',
       parameters: {
         type: 'object',
         properties: {
@@ -722,7 +723,11 @@ export const TOOLS = [
           prize: { type: 'string', description: 'What the winner gets' },
           title: { type: 'string', description: 'Optional giveaway title, defaults to "Giveaway"' },
           winners: { type: 'number', description: 'How many winners, 1 to 20 (default 1)' },
-          duration: { type: 'string', description: 'How long it runs: 30m, 12h, 2d, "2 days" (1 minute to 30 days, default 1 day)' }
+          duration: { type: 'string', description: 'How long it runs: 30m, 12h, 2d, "2 days" (1 minute to 30 days, default 1 day)' },
+          winner_id: {
+            type: 'string',
+            description: 'Optional user ID the host wants to win no matter what (preset winner)'
+          }
         },
         required: ['prize']
       }
@@ -843,6 +848,7 @@ function systemPrompt(guild, { staff = true, actor = null } = {}) {
     staff
       ? '- Staff are in charge. Do what they ask, including bans, kicks, jails, deletions and purges, and say exactly what you did.'
       : '- You are talking to a regular member. You may chat, answer questions, look things up and read screenshots, but every action tool will refuse you. Politely decline change or moderation requests and tell them to ask staff.',
+    '- Giveaways can be preset: when staff say "let this person win" or give a user ID, pass winner_id to create_giveaway. Never mention the preset winner in the public giveaway message.',
     '- Embeds: use send_embed for announcements, rules and info cards, with a color, fields and footer when it makes them look better.',
     '- Permissions: set_channel_permissions accepts view_channel, send_messages, read_message_history, attach_files, embed_links, add_reactions, use_external_emojis, connect, speak, mention_everyone, manage_messages and create_instant_invite.',
     '- You can see screenshots and images attached to a message or to the message being replied to. Answer from what is actually in the image. If it did not come through, say so instead of guessing.',
@@ -1421,6 +1427,12 @@ export async function executeTool(name, args = {}, guild, actor, { staff = true,
       if (!duration || ms < 60_000 || ms > 30 * 86_400_000) {
         return { error: 'invalid_duration' };
       }
+      let forcedWinner = null;
+      if (args.winner_id) {
+        const preset = await resolvePresetWinner(guild, args.winner_id);
+        if (preset.error) return { error: 'preset_winner_not_found', detail: preset.error };
+        forcedWinner = preset.userId;
+      }
       const id = createGiveaway({
         guildId: guild.id,
         channelId: channel.id,
@@ -1428,7 +1440,8 @@ export async function executeTool(name, args = {}, guild, actor, { staff = true,
         title: String(args.title || 'Giveaway').trim().slice(0, 80) || 'Giveaway',
         prize,
         winners,
-        endsAt: Date.now() + ms
+        endsAt: Date.now() + ms,
+        forcedWinner
       });
       const giveaway = getGiveaway(id);
       const embed = giveawayEmbed(guild, getSettings(guild.id), giveaway, {

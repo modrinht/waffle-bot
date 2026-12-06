@@ -1,16 +1,21 @@
 import { AttachmentBuilder, ChannelType, PermissionFlagsBits } from 'discord.js';
-import { allLevelRows, importLevelRows } from '../core/db.js';
+import { allLevelRows, getSettings, importLevelRows, saveSettings } from '../core/db.js';
 
-// Render's free disk is wiped on every deploy. Level XP is mirrored to a
-// private Discord channel so progress survives redeploys and restarts.
+// Render's free disk is wiped on every deploy. Level XP and the dashboard
+// settings are mirrored to a private Discord channel so both survive redeploys.
 const CHANNEL_NAME = 'waffle-level-backup';
 const FILE_NAME = 'levels.json';
 const MARKER = 'Waffle level backup';
+const SETTINGS_FILE_NAME = 'settings.json';
+const SETTINGS_MARKER = 'Waffle settings backup';
 const P = PermissionFlagsBits;
 const BACKUP_INTERVAL_MS = 5 * 60_000;
 const LEVEL_DEBOUNCE_MS = 45_000;
+const SETTINGS_DEBOUNCE_MS = 10_000;
 const inFlight = new Set();
 const timers = new Map();
+const settingsTimers = new Map();
+const settingsSnapshots = new Map();
 
 function findBackupChannel(guild) {
   return [...guild.channels.cache.values()].find(
@@ -27,7 +32,7 @@ async function ensureBackupChannel(guild) {
     .create({
       name: CHANNEL_NAME,
       type: ChannelType.GuildText,
-      topic: 'Automatic level backups. Keep this channel and its pinned message — levels are restored from it after a restart.',
+      topic: 'Automatic backups for levels and dashboard settings. Keep this channel and its pinned messages — they are restored after a restart.',
       permissionOverwrites: [
         { id: guild.roles.everyone.id, deny: [P.ViewChannel] },
         {
@@ -138,10 +143,92 @@ export function scheduleLevelBackup(guild) {
   timers.set(guild.id, timer);
 }
 
+export async function backupSettings(guild) {
+  if (!guild || inFlight.has(`${guild.id}:settings`)) return { skipped: true };
+  const settings = getSettings(guild.id);
+  const json = JSON.stringify(settings);
+  if (settingsSnapshots.get(guild.id) === json) return { skipped: true, reason: 'unchanged' };
+  inFlight.add(`${guild.id}:settings`);
+  try {
+    const channel = await ensureBackupChannel(guild);
+    if (!channel) return { error: 'backup_channel_unavailable' };
+    const payload = { version: 1, guildId: guild.id, savedAt: new Date().toISOString(), settings };
+    const content = `${SETTINGS_MARKER} — do not delete. Updated <t:${Math.floor(Date.now() / 1000)}:R>.`;
+    const file = () =>
+      new AttachmentBuilder(Buffer.from(JSON.stringify(payload), 'utf8'), { name: SETTINGS_FILE_NAME });
+    const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    const botId = guild.client?.user?.id;
+    const previous = messages
+      ? [...messages.values()].find(
+          (message) => message.author?.id === botId && String(message.content || '').startsWith(SETTINGS_MARKER)
+        )
+      : null;
+    if (previous) {
+      const edited = await previous.edit({ content, files: [file()] }).catch(() => null);
+      if (edited) {
+        settingsSnapshots.set(guild.id, json);
+        return { ok: true };
+      }
+    }
+    const sent = await channel.send({ content, files: [file()] }).catch(() => null);
+    if (!sent) return { error: 'backup_send_failed' };
+    await sent.pin().catch(() => null);
+    settingsSnapshots.set(guild.id, json);
+    return { ok: true };
+  } catch (error) {
+    console.error(`[levelbackup] settings backup failed in ${guild.name}:`, error.message);
+    return { error: error.message };
+  } finally {
+    inFlight.delete(`${guild.id}:settings`);
+  }
+}
+
+export async function restoreSettings(guild) {
+  if (!guild) return { restored: false };
+  const channel = findBackupChannel(guild);
+  if (!channel) return { restored: false };
+  try {
+    const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    if (!messages) return { restored: false };
+    let attachment = null;
+    for (const message of messages.values()) {
+      const found = [...(message.attachments?.values?.() || [])].find((item) => item.name === SETTINGS_FILE_NAME);
+      if (found) {
+        attachment = found;
+        break;
+      }
+    }
+    if (!attachment) return { restored: false };
+    const response = await fetch(attachment.url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!response?.ok) return { error: 'backup_download_failed' };
+    const data = await response.json().catch(() => null);
+    if (!data || String(data.guildId) !== String(guild.id) || !data.settings || typeof data.settings !== 'object') {
+      return { error: 'backup_invalid' };
+    }
+    const settings = saveSettings(guild.id, data.settings);
+    settingsSnapshots.set(guild.id, JSON.stringify(settings));
+    return { restored: true, savedAt: data.savedAt || null };
+  } catch (error) {
+    console.error(`[levelbackup] settings restore failed in ${guild.name}:`, error.message);
+    return { error: error.message };
+  }
+}
+
+export function scheduleSettingsBackup(guild) {
+  if (!guild?.id || settingsTimers.has(guild.id)) return;
+  const timer = setTimeout(() => {
+    settingsTimers.delete(guild.id);
+    backupSettings(guild).catch((error) => console.error('[levelbackup] settings backup:', error.message));
+  }, SETTINGS_DEBOUNCE_MS);
+  if (typeof timer.unref === 'function') timer.unref();
+  settingsTimers.set(guild.id, timer);
+}
+
 export function startLevelBackupScheduler(client) {
   const run = async () => {
     for (const guild of client.guilds.cache.values()) {
       await backupLevels(guild);
+      await backupSettings(guild);
     }
   };
   const initial = setTimeout(run, 60_000);

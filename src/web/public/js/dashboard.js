@@ -626,10 +626,13 @@ function overviewView() {
 
 function giveawayRow(giveaway) {
   const ended = Boolean(giveaway.ended);
+  const preset = !ended && giveaway.forced_winner
+    ? ` · <span title="This member wins no matter what">🎯 preset winner</span>`
+    : '';
   return `<div class="list-row">
     <div class="grow">
       <div class="title">${esc(giveaway.title || 'Giveaway')} · ${esc(giveaway.prize || '')}</div>
-      <div class="sub">${Number(giveaway.entries || 0)} entries · ${Number(giveaway.winners || 1)} winner${Number(giveaway.winners) === 1 ? '' : 's'} · ${ended ? 'ended' : `ends ${esc(relative(giveaway.ends_at))}`}</div>
+      <div class="sub">${Number(giveaway.entries || 0)} entries · ${Number(giveaway.winners || 1)} winner${Number(giveaway.winners) === 1 ? '' : 's'} · ${ended ? 'ended' : `ends ${esc(relative(giveaway.ends_at))}`}${preset}</div>
     </div>
     <div class="tab-actions">
       ${ended
@@ -866,15 +869,31 @@ function giveawaysView() {
 
   return `${head(
     'Giveaways',
-    'Members create giveaways with /giveaway. Here you control the look and manage entries.',
+    'Start a giveaway here or with /giveaway. Both post into the announcement channel you pick.',
     `<button type="button" class="btn btn-ghost" data-action="refresh-data">Refresh</button>${saveButton('giveaways')}`
   )}
   ${demoBanner()}
   <div class="cols">
     <div>
       <div class="card">
+        <div class="card-head"><h3>Start a giveaway</h3><span class="hint">Enter button included</span></div>
+        <div class="card-sub">Posts in the channel below. Add a user ID to pre-choose the winner — the public card still looks random.</div>
+        <div class="grid-2">
+          <div class="field"><label>Prize</label><input id="gw-prize" placeholder="1x Nitro" maxlength="200" /></div>
+          <div class="field"><label>Title</label><input id="gw-title" placeholder="Giveaway" maxlength="80" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Winners</label><input id="gw-winners" type="number" min="1" max="20" value="1" /></div>
+          <div class="field"><label>Ends in</label><input id="gw-duration" placeholder="4d" value="${esc(state.settings.giveaways.defaultDuration || '4d')}" /><span class="help">m = minutes, h = hours, d = days.</span></div>
+        </div>
+        <div class="field"><label>Channel</label><select id="gw-channel">${channelOptions(state.settings.giveaways.channelId)}</select></div>
+        <div class="field"><label>Preset winner user ID (optional)</label><input id="gw-winner" placeholder="Leave empty for a random winner" maxlength="20" /><span class="help">Right-click the member in Discord → Copy User ID.</span></div>
+        <div class="foot-actions"><button type="button" class="btn btn-primary" data-action="create-gw">Start giveaway</button></div>
+      </div>
+
+      <div class="card">
         <div class="card-head"><h3>Giveaway design</h3><span class="badge badge-orange">/giveaway</span></div>
-        <div class="card-sub">The command asks for the title, prize, winners and end time, then posts this card with a working Enter button.</div>
+        <div class="card-sub">Design and channel used by the command and by the form above.</div>
         <div class="grid-2">
           <div>${colorField('giveaways.color')}</div>
           <div class="field"><label>Title emoji</label>${emojiSelect('giveaways.emoji', state.settings.giveaways.emoji)}</div>
@@ -1065,7 +1084,7 @@ function prefixView() {
     { key: 'scamvouch', usage: 'scamvouch @user [reason]', desc: 'Posts a scam vouch.' },
     { key: 'unvouch', usage: 'unvouch @user', desc: 'Removes your vouch for that member.' },
     { key: 'check', usage: 'check [@user]', desc: 'Shows the trust card with vouch and scam counts.' },
-    { key: 'giveaway', usage: 'giveaway <title> | [prize] | [winners] | [4d]', desc: 'Starts a giveaway with the Enter button. Extra parts are optional.' },
+    { key: 'giveaway', usage: 'giveaway <title> | [prize] | [winners] | [4d] | [winner id]', desc: 'Starts a giveaway with the Enter button. The last part pre-chooses a winner by user ID.' },
     { key: 'stats', usage: 'stats <ign>', desc: 'Shows the DonutSMP card for that username.' },
     { key: 'points', usage: 'points [@user] · points add|remove @user 5', desc: 'Shows levels and staff points, or changes points (Manage Server).' },
     { key: 'mute', usage: 'mute @user [10m] <reason>', desc: 'Times a member out and gives the Muted role. Accepts 67s, 10m, 2h or 1d. Reason required.' },
@@ -2437,6 +2456,24 @@ async function rerollGiveaway(id) {
   toast(`Rerolled — ${result.winners.length} new winner${result.winners.length === 1 ? '' : 's'}.`);
 }
 
+async function createDashboardGiveaway() {
+  const prize = document.getElementById('gw-prize')?.value.trim() || '';
+  const title = document.getElementById('gw-title')?.value.trim() || '';
+  const winners = Number(document.getElementById('gw-winners')?.value || 1);
+  const duration = document.getElementById('gw-duration')?.value.trim() || '4d';
+  const channelId = document.getElementById('gw-channel')?.value || '';
+  const winnerId = document.getElementById('gw-winner')?.value.trim() || '';
+  if (!prize) throw new Error('Enter a prize for the giveaway.');
+  if (!channelId) throw new Error('Pick the channel for the giveaway.');
+  const result = await api(`/api/guilds/${state.guildId}/giveaways`, {
+    method: 'POST',
+    body: JSON.stringify({ prize, title, winners, duration, channelId, winnerId })
+  });
+  await refreshLight();
+  render();
+  toast(result.forced ? 'Giveaway started with your preset winner.' : 'Giveaway started.');
+}
+
 async function sendMessage() {
   const message = state.message;
   if (!message.channelId) throw new Error('Pick a channel first.');
@@ -2709,6 +2746,9 @@ document.addEventListener('click', async (event) => {
         );
         break;
       }
+      case 'create-gw':
+        await createDashboardGiveaway();
+        break;
       case 'end-gw':
         await endGiveaway(target.dataset.id);
         break;

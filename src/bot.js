@@ -24,7 +24,7 @@ import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
 import { startJailScheduler } from './features/jail.js';
 import * as levels from './features/levels.js';
-import { startLevelBackupScheduler, restoreLevels } from './features/levelbackup.js';
+import { startLevelBackupScheduler, restoreLevels, restoreSettings } from './features/levelbackup.js';
 import { restoreStickies } from './features/sticky.js';
 import * as logging from './features/logging.js';
 
@@ -39,7 +39,15 @@ export function isBotReady() {
 }
 
 async function setupGuild(guild) {
-  ensureGuild(guild.id);
+  const freshSettings = ensureGuild(guild.id);
+  try {
+    if (freshSettings) {
+      const settings = await restoreSettings(guild);
+      if (settings.restored) console.log(`[setup] restored dashboard settings in ${guild.name}`);
+    }
+  } catch (error) {
+    console.warn(`[setup] settings restore in ${guild.name}: ${error.message}`);
+  }
   try {
     const restored = await restoreLevels(guild);
     if (restored.restored) {

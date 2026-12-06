@@ -30,6 +30,7 @@ export function initDb() {
       title TEXT NOT NULL,
       prize TEXT NOT NULL,
       winners INTEGER NOT NULL,
+      forced_winner TEXT,
       ends_at INTEGER NOT NULL,
       ended INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
@@ -229,6 +230,10 @@ export function initDb() {
   if (!reactionColumns.includes('mode')) {
     db.exec("ALTER TABLE reaction_roles ADD COLUMN mode TEXT NOT NULL DEFAULT 'buttons'");
   }
+  const giveawayColumns = db.prepare('PRAGMA table_info(giveaways)').all().map((column) => column.name);
+  if (!giveawayColumns.includes('forced_winner')) {
+    db.exec('ALTER TABLE giveaways ADD COLUMN forced_winner TEXT');
+  }
 
   return db;
 }
@@ -296,12 +301,12 @@ export function listGuildIds() {
 
 /* ---------------- Giveaways ---------------- */
 
-export function createGiveaway({ guildId, channelId, messageId, hostId, title, prize, winners, endsAt }) {
+export function createGiveaway({ guildId, channelId, messageId, hostId, title, prize, winners, endsAt, forcedWinner = null }) {
   const result = getDb()
     .prepare(
-      'INSERT INTO giveaways (guild_id, channel_id, message_id, host_id, title, prize, winners, ends_at, ended, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)'
+      'INSERT INTO giveaways (guild_id, channel_id, message_id, host_id, title, prize, winners, forced_winner, ends_at, ended, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)'
     )
-    .run(guildId, channelId, messageId || null, hostId, title, prize, winners, endsAt, Date.now());
+    .run(guildId, channelId, messageId || null, hostId, title, prize, winners, forcedWinner || null, endsAt, Date.now());
   return Number(result.lastInsertRowid);
 }
 

@@ -92,9 +92,29 @@ export async function openGiveawayModal(interaction) {
         .setMaxLength(6)
         .setValue(settings.giveaways.defaultDuration || '4d')
         .setRequired(true)
+    ),
+    new ActionRowBuilder().addComponents(
+      new TextInputBuilder()
+        .setCustomId('winner')
+        .setLabel('Preset winner user ID (optional)')
+        .setPlaceholder('Leave empty for a random winner')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(20)
+        .setRequired(false)
     )
   );
   await interaction.showModal(modal);
+}
+
+const SNOWFLAKE = /^\d{17,20}$/;
+
+export async function resolvePresetWinner(guild, raw) {
+  const id = String(raw || '').trim().replace(/^<@!?(\d+)>$/, '$1');
+  if (!id) return { userId: null };
+  if (!SNOWFLAKE.test(id)) return { error: 'The preset winner must be a user ID (17-20 numbers). Right-click the member → Copy User ID.' };
+  const member = await guild.members.fetch(id).catch(() => null);
+  if (!member) return { error: `I could not find a member with the ID ${id} in this server.` };
+  return { userId: member.id };
 }
 
 export async function handleModal(interaction) {
@@ -104,7 +124,11 @@ export async function handleModal(interaction) {
   const prize = interaction.fields.getTextInputValue('prize').trim();
   const winners = Number(interaction.fields.getTextInputValue('winners').trim());
   const duration = interaction.fields.getTextInputValue('duration').trim().toLowerCase();
+  const presetWinner = await resolvePresetWinner(interaction.guild, interaction.fields.getTextInputValue('winner'));
 
+  if (presetWinner.error) {
+    return interaction.reply({ content: presetWinner.error, flags: MessageFlags.Ephemeral });
+  }
   if (!prize) {
     return interaction.reply({ content: 'Please enter a prize.', flags: MessageFlags.Ephemeral });
   }
@@ -141,7 +165,8 @@ export async function handleModal(interaction) {
     title: truncate(title, 80),
     prize: truncate(prize, 200),
     winners,
-    endsAt
+    endsAt,
+    forcedWinner: presetWinner.userId
   });
   const giveaway = getGiveaway(id);
   const embed = buildEmbed(interaction.client, giveaway);
@@ -156,7 +181,9 @@ export async function handleModal(interaction) {
   setGiveawayMessage(id, message.id);
 
   return interaction.editReply({
-    content: `${renderEmoji(guild, 'waffle_gift')} Giveaway started: ${message.url}`
+    content: `${renderEmoji(guild, 'waffle_gift')} Giveaway started: ${message.url}${
+      presetWinner.userId ? ` · preset winner <@${presetWinner.userId}>` : ''
+    }`
   });
 }
 
@@ -340,19 +367,23 @@ export async function handleButton(interaction) {
   }
 }
 
-function pickWinners(entries, count) {
-  const pool = [...entries];
+export function selectWinners(entries, count, forcedWinner = null) {
+  const total = Math.max(0, Number(count) || 0);
+  const winners = [];
+  if (forcedWinner && total > 0) winners.push(forcedWinner);
+  const pool = [...new Set(entries)].filter((userId) => !winners.includes(userId));
   for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool.slice(0, Math.max(0, count));
+  while (winners.length < total && pool.length) winners.push(pool.pop());
+  return winners;
 }
 
 export async function endGiveaway(client, giveaway) {
   const guild = client.guilds.cache.get(giveaway.guild_id);
   const entries = listEntries(giveaway.id);
-  const winners = pickWinners(entries, giveaway.winners);
+  const winners = selectWinners(entries, giveaway.winners, giveaway.forced_winner);
   markGiveawayEnded(giveaway.id);
   setGiveawayWinners(giveaway.id, winners);
   clearTimeout(refreshTimers.get(giveaway.id));
@@ -391,7 +422,7 @@ export async function rerollGiveaway(client, giveaway) {
   const guild = client.guilds.cache.get(giveaway.guild_id);
   if (!guild) return [];
   const entries = listEntries(giveaway.id);
-  const winners = pickWinners(entries, giveaway.winners);
+  const winners = selectWinners(entries, giveaway.winners);
   setGiveawayWinners(giveaway.id, winners);
   const channel = await guild.channels.fetch(giveaway.channel_id).catch(() => null);
   const message = await channel?.messages.fetch(giveaway.message_id).catch(() => null);

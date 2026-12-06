@@ -30,6 +30,7 @@ import { truncate } from '../core/templates.js';
 import { env } from '../core/env.js';
 import { resolveTarget } from './vouches.js';
 import { donutStatsEmbed, lookupPlayer } from './donutstats.js';
+import { resolvePresetWinner } from './giveaways.js';
 import { repostSticky } from './sticky.js';
 import { grantCommandXp, levelSummary } from './levels.js';
 import { demoteMember, promoteMember, weekKey } from './points.js';
@@ -43,7 +44,7 @@ export const COMMANDS = [
   { key: 'scamvouch', names: ['scamvouch', 'scam'], usage: 'scamvouch @user [reason]', help: 'Reports a scam vouch.' },
   { key: 'unvouch', names: ['unvouch'], usage: 'unvouch @user', help: 'Removes your vouch for a member.' },
   { key: 'check', names: ['check'], usage: 'check [@user]', help: 'Shows a trust card with vouch counts.' },
-  { key: 'giveaway', names: ['giveaway', 'gw'], usage: 'giveaway <title> | [prize] | [winners] | [4d]', help: 'Starts a giveaway with the Enter button.' },
+  { key: 'giveaway', names: ['giveaway', 'gw'], usage: 'giveaway <title> | [prize] | [winners] | [4d] | [winner id]', help: 'Starts a giveaway with the Enter button. Add a user ID to pre-choose the winner.' },
   { key: 'stats', names: ['stats', 'donutstats'], usage: 'stats <ign>', help: 'Shows a DonutSMP player card.' },
   { key: 'prefix', names: ['prefix'], usage: 'prefix', help: 'Shows the current prefix.' },
   { key: 'waffle', names: ['waffle', 'dashboard'], usage: 'waffle', help: 'Links the dashboard and support server.' },
@@ -273,7 +274,10 @@ async function giveawayCommand(message, { text }, settings) {
   }
   const parts = text.split('|').map((part) => part.trim()).filter(Boolean);
   if (!parts.length) {
-    return notice(message, `Usage: \`${prefix}giveaway <title> | [prize] | [winners] | [4d]\``);
+    return notice(
+      message,
+      `Usage: \`${prefix}giveaway <title> | [prize] | [winners] | [4d] | [winner user id]\``
+    );
   }
   const title = truncate(parts[0], 80);
   const prize = truncate(parts[1] || parts[0], 200);
@@ -285,6 +289,8 @@ async function giveawayCommand(message, { text }, settings) {
   if (ms < 60_000 || ms > 30 * 86_400_000) {
     return notice(message, 'Duration must be between 1 minute and 30 days (like `30m`, `12h`, `4d`).');
   }
+  const presetWinner = await resolvePresetWinner(message.guild, parts[4]);
+  if (presetWinner.error) return notice(message, presetWinner.error, 12_000);
 
   const configured = settings.giveaways.channelId
     ? await message.guild.channels.fetch(settings.giveaways.channelId).catch(() => null)
@@ -300,7 +306,8 @@ async function giveawayCommand(message, { text }, settings) {
     title,
     prize,
     winners,
-    endsAt
+    endsAt,
+    forcedWinner: presetWinner.userId
   });
   const giveaway = getGiveaway(id);
   const ping = settings.giveaways.pingRoleId ? `<@&${settings.giveaways.pingRoleId}>` : undefined;

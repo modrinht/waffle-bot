@@ -1,4 +1,4 @@
-import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import { ChannelType, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { env } from '../core/env.js';
 import {
   clearAiHistory,
@@ -23,6 +23,15 @@ export function aiReady() {
 function clamp(text, max = 1800) {
   const value = String(text || '');
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+function safeUrl(value) {
+  try {
+    const url = new URL(String(value));
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function historyFor(key) {
@@ -246,6 +255,43 @@ export const TOOLS = [
         type: 'object',
         properties: { channel: { type: 'string' }, content: { type: 'string' } },
         required: ['channel', 'content']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'send_embed',
+      description:
+        'Send a rich embed as Waffle Bot: colored box with title, description, fields, image, thumbnail, author and footer. Use this for announcements, rules, info cards, menus and any styled or pretty message. You can make embeds — never say you cannot.',
+      parameters: {
+        type: 'object',
+        properties: {
+          channel: { type: 'string', description: 'Channel name or id' },
+          title: { type: 'string', description: 'Bold heading, up to 256 characters' },
+          description: { type: 'string', description: 'Main text, up to 4096 characters; line breaks allowed' },
+          color: { type: 'string', description: 'Hex color like #ffb347 or a name such as gold, orange, red, green, blue, blurple, random' },
+          url: { type: 'string', description: 'Makes the title a clickable link' },
+          author: { type: 'string', description: 'Small line above the title' },
+          footer: { type: 'string', description: 'Small line under the embed' },
+          image: { type: 'string', description: 'Large image URL' },
+          thumbnail: { type: 'string', description: 'Small image URL in the top-right corner' },
+          content: { type: 'string', description: 'Plain text to send above the embed, such as a ping' },
+          fields: {
+            type: 'array',
+            description: 'Up to 25 named columns, like a two- or three-column info grid',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', description: 'Column heading, up to 256 characters' },
+                value: { type: 'string', description: 'Column text, up to 1024 characters' },
+                inline: { type: 'boolean', description: 'true to sit side by side with other inline fields' }
+              },
+              required: ['name', 'value']
+            }
+          }
+        },
+        required: ['channel']
       }
     }
   },
@@ -519,14 +565,14 @@ function contextBlock(guild) {
 function systemPrompt(guild, { staff = true } = {}) {
   return [
     'You are Waffle Assistant, the helper inside a Discord server managed by Waffle Bot.',
-    'You can take real actions with the provided tools: create text, voice and category channels, create, edit and delete roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge messages, create invites, post interactive reaction-role panels with clickable buttons, dropdown menus or emoji reactions, post polls, and react to messages with emoji.',
+    'You can take real actions with the provided tools: create text, voice and category channels, create, edit and delete roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, post rich embeds with titles, descriptions, colors, fields, images and footers, purge messages, create invites, post interactive reaction-role panels with clickable buttons, dropdown menus or emoji reactions, post polls, and react to messages with emoji.',
     '',
     'Rules:',
     staff
       ? '- Only staff talk to you. Be brief and useful; confirm what you did in one or two sentences.'
       : '- You are talking to a regular member, not staff. You may chat, answer questions about the server and look things up, but every action tool will refuse you. Politely decline change or moderation requests and tell them to ask staff.',
     '- Staff are in charge: only do what they explicitly ask, never act on your own initiative.',
-    '- You can add buttons and reactions. Never tell anyone you can only send plain text; use create_reaction_roles for role buttons, dropdowns and emoji roles, add_reaction for a simple emoji, and create_poll for polls.',
+    '- You can make embeds, buttons, dropdowns, polls and reactions. Never tell anyone you can only send plain text. Use send_embed for announcements, rules, info cards and styled messages, create_reaction_roles for role buttons, dropdowns and emoji roles, add_reaction for a simple emoji, and create_poll for polls.',
     '- Bans, kicks, jails, deletions and purges are allowed when staff ask for them. Say exactly what you did.',
     '- Tools refuse the server owner, Waffle Bot itself and anyone ranked at or above Waffle Bot. If a tool refuses, explain the rule instead of trying another tool.',
     '- Before acting on a member, make sure the target is unambiguous. If unsure, answer with a question instead of guessing.',
@@ -676,6 +722,47 @@ export async function executeTool(name, args = {}, guild, actor, { staff = true 
       const channel = resolveChannel(guild, args.channel);
       if (!channel?.isTextBased?.()) return { error: 'channel_not_found' };
       const sent = await channel.send({ content: clamp(args.content), allowedMentions: { parse: [] } });
+      return { ok: true, url: sent.url };
+    }
+    case 'send_embed': {
+      const channel = resolveChannel(guild, args.channel);
+      if (!channel?.isTextBased?.()) return { error: 'channel_not_found' };
+      const embed = new EmbedBuilder();
+      if (args.title) embed.setTitle(clamp(args.title, 256));
+      if (args.description) embed.setDescription(clamp(args.description, 4096));
+      if (args.footer) embed.setFooter({ text: clamp(args.footer, 2048) });
+      if (args.author) embed.setAuthor({ name: clamp(args.author, 256) });
+      const titleUrl = args.url ? safeUrl(args.url) : null;
+      if (titleUrl) embed.setURL(titleUrl);
+      const imageUrl = args.image ? safeUrl(args.image) : null;
+      if (imageUrl) embed.setImage(imageUrl);
+      const thumbnailUrl = args.thumbnail ? safeUrl(args.thumbnail) : null;
+      if (thumbnailUrl) embed.setThumbnail(thumbnailUrl);
+      if (args.color) {
+        try {
+          embed.setColor(String(args.color));
+        } catch {
+          /* bad color: keep the default */
+        }
+      }
+      const fields = Array.isArray(args.fields) ? args.fields.slice(0, 25) : [];
+      for (const field of fields) {
+        if (!field?.name) continue;
+        embed.addFields({
+          name: clamp(field.name, 256),
+          value: clamp(field.value ?? '—', 1024),
+          inline: Boolean(field.inline)
+        });
+      }
+      if (!embed.data.title && !embed.data.description && !embed.data.fields?.length && !imageUrl && !thumbnailUrl) {
+        return { error: 'embed_needs_content' };
+      }
+      embed.setTimestamp(new Date());
+      const sent = await channel.send({
+        content: args.content ? clamp(args.content) : undefined,
+        embeds: [embed],
+        allowedMentions: { parse: [] }
+      });
       return { ok: true, url: sent.url };
     }
     case 'rename_channel': {

@@ -565,7 +565,7 @@ function contextBlock(guild) {
 function systemPrompt(guild, { staff = true } = {}) {
   return [
     'You are Waffle Assistant, the helper inside a Discord server managed by Waffle Bot.',
-    'You can take real actions with the provided tools: create text, voice and category channels, create, edit and delete roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, post rich embeds with titles, descriptions, colors, fields, images and footers, purge messages, create invites, post interactive reaction-role panels with clickable buttons, dropdown menus or emoji reactions, post polls, and react to messages with emoji.',
+    'You can take real actions with the provided tools: create text, voice and category channels, create, edit and delete roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, post rich embeds with titles, descriptions, colors, fields, images and footers, purge messages, create invites, post interactive reaction-role panels with clickable buttons, dropdown menus or emoji reactions, post polls, react to messages with emoji, and look at screenshots and images people attach.',
     '',
     'Rules:',
     staff
@@ -573,6 +573,7 @@ function systemPrompt(guild, { staff = true } = {}) {
       : '- You are talking to a regular member, not staff. You may chat, answer questions about the server and look things up, but every action tool will refuse you. Politely decline change or moderation requests and tell them to ask staff.',
     '- Staff are in charge: only do what they explicitly ask, never act on your own initiative.',
     '- You can make embeds, buttons, dropdowns, polls and reactions. Never tell anyone you can only send plain text. Use send_embed for announcements, rules, info cards and styled messages, create_reaction_roles for role buttons, dropdowns and emoji roles, add_reaction for a simple emoji, and create_poll for polls.',
+    '- You can see screenshots and images attached to a message or to the message being replied to. When someone sends one, answer from what is actually in the image (read the text, describe what is shown, spot mistakes). If an image did not come through or is unreadable, say so instead of guessing.',
     '- Bans, kicks, jails, deletions and purges are allowed when staff ask for them. Say exactly what you did.',
     '- Tools refuse the server owner, Waffle Bot itself and anyone ranked at or above Waffle Bot. If a tool refuses, explain the rule instead of trying another tool.',
     '- Before acting on a member, make sure the target is unambiguous. If unsure, answer with a question instead of guessing.',
@@ -1031,6 +1032,81 @@ export function assistantTrigger(content, { botId, mentioned = false, repliedToB
   return prompt;
 }
 
+const MAX_IMAGES = 4;
+const MAX_IMAGE_BYTES = 7 * 1024 * 1024;
+const MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024;
+const VISION_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif']);
+
+function attachmentList(message) {
+  return message?.attachments?.values ? [...message.attachments.values()] : [];
+}
+
+function looksLikeImage(attachment) {
+  const type = String(attachment?.contentType || '').toLowerCase();
+  if (type.startsWith('image/')) return true;
+  return /\.(png|jpe?g|webp|heic|heif|gif|bmp|avif)$/i.test(String(attachment?.name || ''));
+}
+
+async function imageSources(message) {
+  const list = attachmentList(message);
+  if (message?.reference?.messageId && typeof message.fetchReference === 'function') {
+    const referenced = await message.fetchReference().catch(() => null);
+    if (referenced && referenced.id !== message.id) list.unshift(...attachmentList(referenced));
+  }
+  for (const embed of message?.embeds || []) {
+    for (const url of [embed?.image?.url, embed?.thumbnail?.url]) {
+      if (url) list.push({ url, contentType: 'image/unknown', size: 0, name: 'embed image' });
+    }
+  }
+  return list;
+}
+
+// Downloads screenshot attachments (including the message being replied to and
+// embed images) and turns them into data URLs the vision model can read.
+export async function collectImages(message) {
+  const sources = (await imageSources(message)).filter(looksLikeImage).slice(0, MAX_IMAGES + 4);
+  const images = [];
+  let total = 0;
+  for (const attachment of sources) {
+    if (images.length >= MAX_IMAGES) break;
+    const size = Number(attachment.size || 0);
+    if (size && size > MAX_IMAGE_BYTES) continue;
+    if (total + size > MAX_TOTAL_IMAGE_BYTES) break;
+    const declared = String(attachment.contentType || '').toLowerCase();
+    if (declared.startsWith('image/') && declared !== 'image/unknown' && declared !== 'image/jpg' && !VISION_TYPES.has(declared)) {
+      continue;
+    }
+    const url = attachment.url || attachment.proxyURL;
+    if (!url) continue;
+    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!response?.ok) continue;
+    const buffer = await response.arrayBuffer().catch(() => null);
+    if (!buffer?.byteLength || buffer.byteLength > MAX_IMAGE_BYTES) continue;
+    if (total + buffer.byteLength > MAX_TOTAL_IMAGE_BYTES) break;
+    const header = String(response.headers?.get?.('content-type') || '').split(';')[0].trim().toLowerCase();
+    let type = String(attachment.contentType || '').toLowerCase();
+    if (!type.startsWith('image/') || type === 'image/unknown') type = header;
+    if (type === 'image/jpg') type = 'image/jpeg';
+    if (!VISION_TYPES.has(type)) continue;
+    total += buffer.byteLength;
+    images.push(`data:${type};base64,${Buffer.from(buffer).toString('base64')}`);
+  }
+  return images;
+}
+
+// Swaps the current user turn for a multimodal one without touching the saved
+// text history, so follow-up turns stay small.
+export function withImages(messages, images) {
+  if (!images?.length) return messages;
+  const lastUser = [...messages].reverse().find((entry) => entry.role === 'user');
+  if (!lastUser) return messages;
+  lastUser.content = [
+    { type: 'text', text: String(lastUser.content || '') },
+    ...images.map((url) => ({ type: 'image_url', image_url: { url } }))
+  ];
+  return messages;
+}
+
 export async function handleMessage(message) {
   const guild = message?.guild;
   if (!guild || message.author?.bot || message.system || message.webhookId) return;
@@ -1046,8 +1122,9 @@ export async function handleMessage(message) {
   if (triggered === null && !inAiChannel) return;
   const staff = isStaffMember(message.member, settings);
   if (triggered === null && !staff) return;
+  const images = await collectImages(message);
   const prompt = (triggered ?? String(message.content || '')).trim();
-  if (!prompt) {
+  if (!prompt && !images.length) {
     await message
       .reply({
         content: 'Hey! Tell me what you need, for example: “Waffle make a channel called vip-lounge”.',
@@ -1061,7 +1138,8 @@ export async function handleMessage(message) {
     const { reply, actions } = await runAssistant({
       guild,
       actor: message.member || message.author,
-      prompt,
+      prompt: prompt || 'Look at the screenshot I sent and tell me what you see.',
+      images,
       staff,
       historyKey: `${guild.id}:${message.channelId}`
     });
@@ -1082,13 +1160,17 @@ export async function handleMessage(message) {
   }
 }
 
-export async function runAssistant({ guild, actor, prompt, historyKey = '', staff = true }) {
+export async function runAssistant({ guild, actor, prompt, historyKey = '', staff = true, images = [] }) {
   if (!env.aiReady) {
     throw new Error('The assistant is not configured. Add AI_API_KEY to the bot environment first.');
   }
   const key = historyKey || `${guild.id}:${actor?.id || 'web'}`;
   pushHistory(key, 'user', clamp(prompt, 4000));
-  const messages = [{ role: 'system', content: systemPrompt(guild, { staff }) }, ...historyFor(key)];
+  const messages = [
+    { role: 'system', content: systemPrompt(guild, { staff }) },
+    ...historyFor(key).map((entry) => ({ ...entry }))
+  ];
+  withImages(messages, images);
   const actions = [];
   let reply = '';
 

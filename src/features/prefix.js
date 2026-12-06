@@ -641,7 +641,8 @@ async function aiCommand(message, { text, prefix }, settings) {
       guild: message.guild,
       actor: message.member || message.author,
       prompt,
-      historyKey: `${message.guild.id}:${message.channelId}`
+      historyKey: `${message.guild.id}:${message.channelId}`,
+      context: { channelId: message.channelId }
     });
     return message
       .reply({ content: `${truncate(reply, 1700)}${actionSummary(actions)}`, allowedMentions: { parse: [] } })

@@ -140,6 +140,51 @@ export function initDb() {
       expires_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions (expires_at);
+    CREATE TABLE IF NOT EXISTS levels (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      xp INTEGER NOT NULL DEFAULT 0,
+      messages INTEGER NOT NULL DEFAULT 0,
+      voice_seconds INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_levels_xp ON levels (guild_id, xp DESC);
+    CREATE TABLE IF NOT EXISTS staff_points (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      points REAL NOT NULL DEFAULT 0,
+      builder_points REAL NOT NULL DEFAULT 0,
+      week_points REAL NOT NULL DEFAULT 0,
+      week_key TEXT NOT NULL DEFAULT '',
+      messages INTEGER NOT NULL DEFAULT 0,
+      tickets INTEGER NOT NULL DEFAULT 0,
+      giveaways INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_points_week ON staff_points (guild_id, week_points DESC);
+    CREATE TABLE IF NOT EXISTS point_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      amount REAL NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_point_events ON point_events (guild_id, user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS promo_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      code TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL DEFAULT 'weekly',
+      created_at INTEGER NOT NULL,
+      used_at INTEGER,
+      used_channel TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_promo_user ON promo_codes (guild_id, user_id, created_at DESC);
   `);
 
   const vouchColumns = db.prepare('PRAGMA table_info(vouches)').all().map((column) => column.name);
@@ -596,4 +641,118 @@ export function pruneSessions() {
   } catch {
     return 0;
   }
+}
+
+/* ---------------- Levels ---------------- */
+
+export function getLevelRow(guildId, userId) {
+  return getDb().prepare('SELECT * FROM levels WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
+}
+
+export function addLevelXp({ guildId, userId, xp = 0, messages = 0, voiceSeconds = 0 }) {
+  getDb()
+    .prepare(
+      `INSERT INTO levels (guild_id, user_id, xp, messages, voice_seconds, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(guild_id, user_id) DO UPDATE SET
+         xp = xp + excluded.xp,
+         messages = messages + excluded.messages,
+         voice_seconds = voice_seconds + excluded.voice_seconds,
+         updated_at = excluded.updated_at`
+    )
+    .run(guildId, userId, Math.max(0, Math.round(xp)), Math.max(0, messages), Math.max(0, Math.round(voiceSeconds)), Date.now());
+  return getLevelRow(guildId, userId);
+}
+
+export function listLevels(guildId, limit = 25) {
+  return getDb()
+    .prepare('SELECT * FROM levels WHERE guild_id = ? ORDER BY xp DESC LIMIT ?')
+    .all(guildId, Math.min(Math.max(1, Number(limit) || 25), 200));
+}
+
+/* ---------------- Staff points ---------------- */
+
+export function getPointsRow(guildId, userId) {
+  return getDb().prepare('SELECT * FROM staff_points WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
+}
+
+export function addPoints({ guildId, userId, points = 0, builder = 0, weekPoints = 0, messages = 0, tickets = 0, giveaways = 0, weekKey = '' }) {
+  const existing = getPointsRow(guildId, userId);
+  const sameWeek = Boolean(weekKey) && existing?.week_key === weekKey;
+  const row = {
+    points: Number(existing?.points || 0) + (Number(points) || 0),
+    builder: Number(existing?.builder_points || 0) + (Number(builder) || 0),
+    week: (weekKey && !sameWeek ? 0 : Number(existing?.week_points || 0)) + (Number(weekPoints) || 0),
+    weekKey: weekKey || existing?.week_key || '',
+    messages: Number(existing?.messages || 0) + Math.max(0, messages),
+    tickets: Number(existing?.tickets || 0) + Math.max(0, tickets),
+    giveaways: Number(existing?.giveaways || 0) + Math.max(0, giveaways)
+  };
+  getDb()
+    .prepare(
+      `INSERT INTO staff_points (guild_id, user_id, points, builder_points, week_points, week_key, messages, tickets, giveaways, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(guild_id, user_id) DO UPDATE SET
+         points = excluded.points,
+         builder_points = excluded.builder_points,
+         week_points = excluded.week_points,
+         week_key = excluded.week_key,
+         messages = excluded.messages,
+         tickets = excluded.tickets,
+         giveaways = excluded.giveaways,
+         updated_at = excluded.updated_at`
+    )
+    .run(guildId, userId, row.points, row.builder, row.week, row.weekKey, row.messages, row.tickets, row.giveaways, Date.now());
+  return getPointsRow(guildId, userId);
+}
+
+export function listPoints(guildId, { week = false, limit = 50 } = {}) {
+  const column = week ? 'week_points' : 'points';
+  return getDb()
+    .prepare(`SELECT * FROM staff_points WHERE guild_id = ? ORDER BY ${column} DESC, updated_at DESC LIMIT ?`)
+    .all(guildId, Math.min(Math.max(1, Number(limit) || 50), 200));
+}
+
+export function resetWeekPoints(guildId, weekKey) {
+  return getDb()
+    .prepare('UPDATE staff_points SET week_points = 0, week_key = ? WHERE guild_id = ?')
+    .run(weekKey, guildId).changes;
+}
+
+export function addPointEvent({ guildId, userId, kind, amount, note = '' }) {
+  getDb()
+    .prepare('INSERT INTO point_events (guild_id, user_id, kind, amount, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(guildId, userId, kind, Number(amount) || 0, String(note || '').slice(0, 300), Date.now());
+}
+
+export function listPointEvents(guildId, userId, limit = 10) {
+  return getDb()
+    .prepare('SELECT * FROM point_events WHERE guild_id = ? AND user_id = ? ORDER BY id DESC LIMIT ?')
+    .all(guildId, userId, Math.min(Math.max(1, Number(limit) || 10), 100));
+}
+
+/* ---------------- Promotion codes ---------------- */
+
+export function createPromoCode({ guildId, userId, code, kind = 'weekly' }) {
+  const result = getDb()
+    .prepare('INSERT INTO promo_codes (guild_id, user_id, code, kind, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(guildId, userId, code, kind, Date.now());
+  return Number(result.lastInsertRowid);
+}
+
+export function findPromoCode(guildId, code) {
+  return getDb()
+    .prepare('SELECT * FROM promo_codes WHERE guild_id = ? AND code = ?')
+    .get(guildId, String(code || '').trim().toUpperCase());
+}
+
+export function usePromoCode(id, channelId) {
+  return getDb()
+    .prepare('UPDATE promo_codes SET used_at = ?, used_channel = ? WHERE id = ? AND used_at IS NULL')
+    .run(Date.now(), channelId, id).changes > 0;
+}
+
+export function latestPromoCode(guildId, userId) {
+  return getDb()
+    .prepare('SELECT * FROM promo_codes WHERE guild_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1')
+    .get(guildId, userId);
 }

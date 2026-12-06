@@ -51,7 +51,17 @@ export const PREFIX_COMMAND_KEYS = [
   'check',
   'giveaway',
   'stats',
-  'waffle'
+  'waffle',
+  'mute',
+  'strike',
+  'ban',
+  'unban',
+  'role',
+  'purge',
+  'points',
+  'demo',
+  'promo',
+  'ai'
 ];
 
 export const FONTS = [
@@ -130,7 +140,7 @@ export function defaultSettings() {
     },
     prefix: {
       enabled: true,
-      value: '>',
+      value: '!',
       commands: Object.fromEntries(PREFIX_COMMAND_KEYS.map((key) => [key, true]))
     },
     moderation: {
@@ -277,6 +287,36 @@ export function defaultSettings() {
     },
     webhooks: {
       lastChannelId: ''
+    },
+    levels: {
+      enabled: true,
+      xpMessageMin: 15,
+      xpMessageMax: 25,
+      xpVoiceMinute: 8,
+      xpCommand: 25,
+      announce: true,
+      announceChannelId: ''
+    },
+    points: {
+      enabled: true,
+      accessRoleIds: [],
+      builderRoleIds: [],
+      messagesPerPoint: 500,
+      giveawayMinutes: 10,
+      giveawayPoints: 0.5,
+      ticketsPerPoint: 5,
+      builderWorkPerPoint: 200000000,
+      promoteRoleId: '',
+      promoteChannelId: '',
+      promoteCategoryId: '',
+      ownerRoleId: '',
+      pointsChannelId: '',
+      weeklyDay: 6,
+      weeklyHour: 20
+    },
+    ai: {
+      enabled: true,
+      channelIds: []
     }
   };
 }
@@ -331,6 +371,11 @@ const num = (value, min, max, fallback) => {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, Math.round(n)));
+};
+const flt = (value, min, max, fallback) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n * 100) / 100));
 };
 
 const slug = (value, index) => {
@@ -401,7 +446,7 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
   for (const key of PREFIX_COMMAND_KEYS) commands[key] = bool(pr.commands?.[key], true);
   settings.prefix = {
     enabled: bool(pr.enabled, true),
-    value: /^[!>.?+$~#%&*\-]{1,3}$/.test(rawPrefix) ? rawPrefix : '>',
+    value: /^[!>.?+$~#%&*\-]{1,3}$/.test(rawPrefix) ? rawPrefix : '!',
     commands
   };
 
@@ -570,6 +615,45 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
 
   const wh = src.webhooks || {};
   settings.webhooks = { lastChannelId: snowflake(wh.lastChannelId) };
+
+  const lv = src.levels || {};
+  settings.levels = {
+    enabled: bool(lv.enabled, true),
+    xpMessageMin: num(lv.xpMessageMin, 1, 100, 15),
+    xpMessageMax: num(lv.xpMessageMax, 1, 200, 25),
+    xpVoiceMinute: num(lv.xpVoiceMinute, 0, 100, 8),
+    xpCommand: num(lv.xpCommand, 0, 200, 25),
+    announce: bool(lv.announce, true),
+    announceChannelId: snowflake(lv.announceChannelId)
+  };
+  if (settings.levels.xpMessageMax < settings.levels.xpMessageMin) {
+    settings.levels.xpMessageMax = settings.levels.xpMessageMin;
+  }
+
+  const pt = src.points || {};
+  settings.points = {
+    enabled: bool(pt.enabled, true),
+    accessRoleIds: idList(pt.accessRoleIds, 25),
+    builderRoleIds: idList(pt.builderRoleIds, 25),
+    messagesPerPoint: num(pt.messagesPerPoint, 1, 100000, 500),
+    giveawayMinutes: num(pt.giveawayMinutes, 1, 10080, 10),
+    giveawayPoints: flt(pt.giveawayPoints, 0, 100, 0.5),
+    ticketsPerPoint: num(pt.ticketsPerPoint, 1, 1000, 5),
+    builderWorkPerPoint: num(pt.builderWorkPerPoint, 1, 1000000000000, 200000000),
+    promoteRoleId: snowflake(pt.promoteRoleId),
+    promoteChannelId: snowflake(pt.promoteChannelId),
+    promoteCategoryId: snowflake(pt.promoteCategoryId),
+    ownerRoleId: snowflake(pt.ownerRoleId),
+    pointsChannelId: snowflake(pt.pointsChannelId),
+    weeklyDay: num(pt.weeklyDay, 0, 6, 6),
+    weeklyHour: num(pt.weeklyHour, 0, 23, 20)
+  };
+
+  const ai = src.ai || {};
+  settings.ai = {
+    enabled: bool(ai.enabled, true),
+    channelIds: idList(ai.channelIds, 25)
+  };
 
   return settings;
 }

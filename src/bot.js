@@ -20,6 +20,8 @@ import { commands, commandMap } from './commands/index.js';
 import { routeComponent, handleMessage, handleMemberAdd, memberRole } from './features/index.js';
 import { ensureFeatureChannels } from './features/channels.js';
 import { startGiveawayScheduler } from './features/giveaways.js';
+import { startPointsScheduler } from './features/points.js';
+import * as levels from './features/levels.js';
 import { restoreStickies } from './features/sticky.js';
 import * as logging from './features/logging.js';
 
@@ -135,6 +137,7 @@ export async function startBot() {
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.GuildModeration,
+        GatewayIntentBits.GuildVoiceStates,
         ...(messageContent ? [GatewayIntentBits.MessageContent] : [])
       ],
       partials: [Partials.Message, Partials.Channel]
@@ -156,6 +159,7 @@ export async function startBot() {
         await setupGuild(guild);
       }
       startGiveawayScheduler(client);
+      startPointsScheduler(client);
       await restoreStickies(client);
       console.log('[bot] ready');
     });
@@ -233,6 +237,14 @@ export async function startBot() {
     client.on(Events.GuildMemberAdd, (member) => {
       handleMemberAdd(member).catch((error) => console.error('[welcome]', error));
       logging.onMemberAdd(member).catch((error) => console.error('[log] member add:', error.message));
+    });
+
+    client.on(Events.VoiceStateUpdate, (oldState, newState) => {
+      try {
+        levels.handleVoiceState(oldState, newState);
+      } catch (error) {
+        console.error('[levels] voice:', error.message);
+      }
     });
 
     client.on(Events.GuildMemberRemove, (member) => {

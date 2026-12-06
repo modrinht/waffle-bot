@@ -22,6 +22,7 @@ import {
 import { renderEmoji } from '../core/assets.js';
 import { ticketIntroPayload, ticketPanelPayload } from '../core/panels.js';
 import { truncate } from '../core/templates.js';
+import { awardTicketPoints } from './points.js';
 
 const pending = new Map();
 const PENDING_TTL = 15 * 60_000;
@@ -303,6 +304,7 @@ export async function handleButton(interaction) {
       return interaction.reply({ content: 'You already claimed this ticket.', flags: MessageFlags.Ephemeral });
     }
     claimTicket(ticket.channel_id, interaction.user.id);
+    await awardTicketPoints(interaction.guild, interaction.member).catch(() => null);
     await interaction.channel
       .setName(ticketChannelName('claimed', ticket.id), `Claimed by ${interaction.user.tag}`)
       .catch(() => null);

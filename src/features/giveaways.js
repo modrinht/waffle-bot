@@ -29,6 +29,7 @@ import { durationToMs, hexToInt, isDuration } from '../core/settings.js';
 import { giveawayComponents, giveawayEmbed, giveawayWinnersPayload } from '../core/panels.js';
 import { renderEmoji } from '../core/assets.js';
 import { truncate } from '../core/templates.js';
+import { awardGiveawayPoints } from './points.js';
 
 const refreshTimers = new Map();
 
@@ -356,6 +357,7 @@ export async function endGiveaway(client, giveaway) {
   setGiveawayWinners(giveaway.id, winners);
   clearTimeout(refreshTimers.get(giveaway.id));
   refreshTimers.delete(giveaway.id);
+  await awardGiveawayPoints(client, giveaway).catch(() => null);
 
   const channel = guild ? await guild.channels.fetch(giveaway.channel_id).catch(() => null) : null;
   const message = channel ? await channel.messages.fetch(giveaway.message_id).catch(() => null) : null;

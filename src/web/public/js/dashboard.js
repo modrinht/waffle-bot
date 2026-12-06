@@ -70,7 +70,8 @@ const GENERATOR_PLAN = {
       name: '🛠️︱Staff',
       channels: [
         ['💬︱staff-chat', 'staff'], ['📢︱staff-announcements', 'staff'],
-        ['🖼️︱staff-media', 'staff'], ['📋︱staff-logs', 'staff']
+        ['🖼️︱staff-media', 'staff'], ['📋︱staff-logs', 'staff'],
+        ['🏆︱staff-promote', 'staff']
       ]
     },
     {
@@ -80,14 +81,16 @@ const GENERATOR_PLAN = {
   ],
   roles: [
     '👑 Owner', '🏆 Executive Manager', '🔵 Head Administrator', '🔵 Administrator', '🔧 Senior Moderator',
-    '🟡 Moderator', '🔵 Senior Helper', '🟢 Helper', '🟢 Trial Staff', '⚪ Staff Team',
+    '🟡 Moderator', '🔵 Senior Helper', '🟢 Helper', '🟢 Trial Staff',
+    '🔨 Trial Builder', '🔨 T1 Builder', '🔨 T2 Builder', '🔨 T3 Builder', '⚪ Staff Team',
     '🎉 Giveaway Manager', '⚪ Exclusive Sponsor', '⚪ Diamond Sponsor', '⚪ Gold Sponsor', '⚪ Silver Sponsor',
     '⚪ Bronze Sponsor', '🏅 Giveaway Winner', '🎨 Content Creator', '🔵 Member', '🔔 Giveaway Pings',
     '📢 Announcement Pings', '🎉 Event Pings', '🏆 Big Giveaway Pings', '🎬 Stream Pings',
     '🌟 Community Updates', '🔵 Sponsor Pings', '🎉 Giveaway Perms', '📋 Shop Updates', '🏪 Market Trader',
-    '🌱 Level 1 | Rookie', '🪨 Level 5 | Beginner', '🥛 Level 10 | Grinder', '⚔️ Level 15 | Warrior',
+    '💎 VIP', '🏆 Promote Opportunity',
+    '🌱 Level 1 | Rookie', '🍯 Level 5 | Beginner', '🍦 Level 10 | Grinder', '⚔️ Level 15 | Warrior',
     '🔥 Level 20 | Rising Star', '💰 Level 25 | Money Maker', '💎 Level 30 | Elite', '⚡ Level 35 | Veteran',
-    '🌟 Level 40 | Legend', '🏆 Level 50 | Champion', '🛡️ Level 100 | Immortal', '🔥 Level 125 | Divine',
+    '🌞 Level 40 | Legend', '🏆 Level 50 | Champion', '🪃 Level 100 | Immortal', '🪽 Level 125 | Divine',
     '🌐 NA EAST', '🌐 EUROPE'
   ]
 };
@@ -128,6 +131,7 @@ const state = {
   tab: 'overview',
   typeIndex: 0,
   message: blankMessage(),
+  assistant: [],
   picker: false,
   loading: false
 };
@@ -1054,7 +1058,7 @@ function donutstatsView() {
 }
 
 function prefixView() {
-  const px = state.settings.prefix?.value || '>';
+  const px = state.settings.prefix?.value || '!';
   const commands = [
     { key: 'stick', usage: 'stick <text>', desc: 'Sets the sticky note in this channel. Staff only.' },
     { key: 'vouch', usage: 'vouch @user [1-5] [reason]', desc: 'Leaves a vouch. The rating and reason are optional.' },
@@ -1063,6 +1067,16 @@ function prefixView() {
     { key: 'check', usage: 'check [@user]', desc: 'Shows the trust card with vouch and scam counts.' },
     { key: 'giveaway', usage: 'giveaway <title> | [prize] | [winners] | [4d]', desc: 'Starts a giveaway with the Enter button. Extra parts are optional.' },
     { key: 'stats', usage: 'stats <ign>', desc: 'Shows the DonutSMP card for that username.' },
+    { key: 'points', usage: 'points [@user] · points add|remove @user 5', desc: 'Shows levels and staff points, or changes points (Manage Server).' },
+    { key: 'mute', usage: 'mute @user [10m] <reason>', desc: 'Times a member out. Accepts 67s, 10m, 2h or 1d. Reason required.' },
+    { key: 'strike', usage: 'strike @user <reason>', desc: 'Adds a warning strike with a required reason.' },
+    { key: 'ban', usage: 'ban <user|id> [reason]', desc: 'Bans a member or user ID.' },
+    { key: 'unban', usage: 'unban <id> [reason]', desc: 'Removes a ban by user ID.' },
+    { key: 'role', usage: 'role add|remove @user <role name>', desc: 'Fuzzy-matches the role by name and adds or removes it.' },
+    { key: 'purge', usage: 'purge <1-100>', desc: 'Deletes the newest messages in the channel.' },
+    { key: 'demo', usage: 'demo @user [reason]', desc: 'Demotes a staff or builder member one rank.' },
+    { key: 'promo', usage: 'promo @user [reason]', desc: 'Promotes a staff or builder member one rank.' },
+    { key: 'ai', usage: 'ai <message>', desc: 'Asks the staff assistant to act on the server.' },
     { key: 'prefix', usage: 'prefix', desc: 'Replies with the current prefix.' },
     { key: 'waffle', usage: 'waffle', desc: 'Dashboard and support links.' },
     { key: 'help', usage: 'help', desc: 'Lists every command that is turned on.' }
@@ -1092,7 +1106,7 @@ function prefixView() {
         <div class="card-sub">Every message that starts with the prefix is read by the bot. Slash commands keep working at the same time.</div>
         ${switchRow('Enable prefix commands', 'Turn every command below on or off together.', 'prefix.enabled')}
         <div class="grid-2" style="margin-top:12px">
-          ${inputField('Prefix', 'prefix.value', { placeholder: '>', maxlength: 3, help: '1–3 symbols only, like > ! . ? or $' })}
+          ${inputField('Prefix', 'prefix.value', { placeholder: '!', maxlength: 3, help: '1–3 symbols only, like ! > . ? or $' })}
           <div class="field"><label>Example</label><input value="${esc(px)}help" readonly></div>
         </div>
         <div class="foot-actions">${saveButton('prefix')}</div>
@@ -1112,7 +1126,7 @@ function prefixView() {
 }
 
 function prefixPreview() {
-  const px = state.settings.prefix?.value || '>';
+  const px = state.settings.prefix?.value || '!';
   const body = `${dcMessage(
     `<div class="dc-text"><strong>${esc(px)}stick Be nice to each other.</strong></div>`,
     { name: 'Member', app: false }
@@ -1322,19 +1336,31 @@ function generatorView() {
     .join('');
   const roles = GENERATOR_PLAN.roles.map((role) => `<span class="gen-role">${esc(role)}</span>`).join('');
 
-  return `${head('Server generator', 'Replace every channel and role with the preset setup from your screenshots.', '')}
+  return `${head('Server generator', 'Rebuild channels and roles from the preset, or only fill in what is missing.', '')}
   ${demoBanner()}
-  <div class="card danger-card">
-    <div class="card-head"><h3>This deletes everything first</h3><span class="badge badge-red">Destructive</span></div>
-    <p class="card-sub" style="margin-top:0">Waffle Bot will <strong>delete every channel and every role it can manage</strong>, then recreate the categories, channels and roles below with their permissions and settings already applied. Message history in deleted channels cannot be recovered. Roles above Waffle Bot's highest role are skipped.</p>
+  <div class="card">
+    <div class="card-head"><h3>What to rebuild</h3><span class="badge badge-blue">Safe by default</span></div>
+    <div class="card-sub">Choose channels, roles or both. <strong>Keep</strong> matches existing items by name and only creates what is missing — nothing is deleted.</div>
+    <div class="grid-2">
+      <div class="field"><label>Rebuild</label><select id="gen-scope">
+        <option value="all">Channels and roles</option>
+        <option value="channels">Channels only</option>
+        <option value="roles">Roles only</option>
+      </select></div>
+      <div class="field"><label>Keep existing</label>
+        <label class="check"><input type="checkbox" id="gen-keep-channels" checked><span>Keep existing channels</span></label>
+        <label class="check"><input type="checkbox" id="gen-keep-roles" checked><span>Keep existing roles</span></label>
+      </div>
+    </div>
+    <div class="security-note" style="margin-top:12px">With both keep boxes checked nothing is deleted. Uncheck one to delete those items first — that needs the DELETE-ALL confirmation below and cannot be undone.</div>
     <div class="legend-row">
       <span class="gen-chip gen-read">read-only</span>
       <span class="gen-chip gen-chat">chat</span>
       <span class="gen-chip gen-media">chat + files</span>
       <span class="gen-chip gen-staff">staff only</span>
     </div>
-    <div class="field"><label>Type <code>DELETE-ALL</code> to confirm</label><input id="gen-confirm" autocomplete="off" placeholder="DELETE-ALL" maxlength="20"></div>
-    <div class="foot-actions"><button type="button" class="btn btn-danger" data-action="generate-server">Delete everything and generate</button></div>
+    <div class="field"><label>Type <code>DELETE-ALL</code> to confirm deletions</label><input id="gen-confirm" autocomplete="off" placeholder="Only needed when deleting" maxlength="20"></div>
+    <div class="foot-actions"><button type="button" class="btn btn-primary" data-action="generate-server">Run generator</button></div>
   </div>
   <div class="grid-2">
     <div class="card">
@@ -1347,6 +1373,237 @@ function generatorView() {
       <span class="help">Owner and the admin roles get Administrator, moderators get message management, ping roles are mentionable, and everyone who joins automatically gets the Member role.</span>
     </div>
   </div>`;
+}
+
+const LEVEL_TIERS_UI = [
+  ['🌱', 1, 'Rookie'],
+  ['🍯', 5, 'Beginner'],
+  ['🍦', 10, 'Grinder'],
+  ['⚔️', 15, 'Warrior'],
+  ['🔥', 20, 'Rising Star'],
+  ['💰', 25, 'Money Maker'],
+  ['💎', 30, 'Elite'],
+  ['⚡', 35, 'Veteran'],
+  ['🌞', 40, 'Legend'],
+  ['🏆', 50, 'Champion'],
+  ['🪃', 100, 'Immortal'],
+  ['🪽', 125, 'Divine']
+];
+
+function leaderRows(rows, score, emptyText) {
+  if (!rows.length) return `<div class="empty">${esc(emptyText)}</div>`;
+  return rows
+    .slice(0, 10)
+    .map(
+      (row, index) => `<div class="lb-row">
+        <span class="lb-rank">#${index + 1}</span>
+        <span class="lb-user"><code>${esc(row.user_id || row.userId)}</code></span>
+        <span class="lb-score">${score(row)}</span>
+      </div>`
+    )
+    .join('');
+}
+
+function levelsView() {
+  const l = state.settings.levels;
+  const rows = state.data?.levels || [];
+  const tiers = LEVEL_TIERS_UI.map(
+    ([emoji, level, name]) =>
+      `<span class="tier-chip"><span>${emoji}</span> Level ${level} <span class="muted">· ${esc(name)}</span></span>`
+  ).join('');
+  return `${head(
+    'Levels',
+    'Messages, voice time and commands give XP. Members climb 12 tiers and get the role automatically.',
+    saveButton('levels')
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Earning</h3><span class="hint">XP per action</span></div>
+        ${switchRow('Enable levels', 'Members earn XP and level roles automatically.', 'levels.enabled')}
+        <div class="grid-2" style="margin-top:12px">
+          ${inputField('XP per message (min)', 'levels.xpMessageMin', { type: 'number' })}
+          ${inputField('XP per message (max)', 'levels.xpMessageMax', { type: 'number' })}
+          ${inputField('XP per voice minute', 'levels.xpVoiceMinute', { type: 'number' })}
+          ${inputField('XP per command', 'levels.xpCommand', { type: 'number' })}
+        </div>
+        ${switchRow('Announce level ups', 'Posts “reached tier” in the channel below.', 'levels.announce')}
+        <div class="field" style="margin-top:12px"><label>Announcement channel</label>${channelSelect('levels.announceChannelId', l.announceChannelId, { noneLabel: 'System channel' })}</div>
+        <div class="foot-actions">${saveButton('levels')}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Tiers</h3><span class="hint">Auto-created roles</span></div>
+        <div class="tier-grid">${tiers}</div>
+        <span class="help">Roles are created on the first level up with these exact names. Members only keep their highest tier.</span>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Top members</h3><span class="hint">${rows.length} tracked</span></div>
+        <div class="lb">${leaderRows(rows, (row) => `Lv ${row.level} · ${esc(row.tier)}`, 'No XP yet. Send a few messages.')}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function pointsView() {
+  const p = state.settings.points;
+  const total = state.data?.points || [];
+  const week = state.data?.pointsWeek || [];
+  const roleSlots = (path, current, noneLabel) =>
+    [0, 1, 2]
+      .map(
+        (index) =>
+          `<div class="field"><label>Role ${index + 1}</label><select data-path="${esc(path)}.${index}">${roleOptions(current?.[index] || '', noneLabel)}</select></div>`
+      )
+      .join('');
+
+  return `${head(
+    'Staff points',
+    'Trial staff and builders earn points. The weekly winner gets a promotion code by DM.',
+    saveButton('points')
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Rates</h3><span class="hint">How points are earned</span></div>
+        ${switchRow('Enable staff points', 'Counts messages, giveaways, tickets and builder work.', 'points.enabled')}
+        <div class="grid-2" style="margin-top:12px">
+          ${inputField('Messages per point', 'points.messagesPerPoint', { type: 'number' })}
+          ${inputField('Tickets per point', 'points.ticketsPerPoint', { type: 'number' })}
+          ${inputField('Giveaway minutes', 'points.giveawayMinutes', { type: 'number', help: 'Minimum length of a sponsored giveaway.' })}
+          ${inputField('Points per giveaway', 'points.giveawayPoints', { type: 'number', help: '0.5 by default.' })}
+          ${inputField('Builder work per point', 'points.builderWorkPerPoint', { type: 'number', help: '200000000 = 200 million.' })}
+        </div>
+        <div class="foot-actions">${saveButton('points')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Who earns points</h3><span class="hint">Trial staff &amp; builders</span></div>
+        <div class="card-sub">Members need one of these roles to earn staff points. Leave empty to only allow Manage Server.</div>
+        <div class="grid-3">${roleSlots('points.accessRoleIds', p.accessRoleIds, 'No role')}</div>
+        <div class="grid-3">${roleSlots('points.builderRoleIds', p.builderRoleIds, 'No builder role')}</div>
+        <div class="foot-actions">${saveButton('points')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Weekly promotion</h3><span class="hint">Saturday 20:00 UTC by default</span></div>
+        <div class="grid-2">
+          <div class="field"><label>Promote Opportunity role</label>${roleSelect('points.promoteRoleId', p.promoteRoleId, 'No role')}</div>
+          <div class="field"><label>Owner role (gets pinged)</label>${roleSelect('points.ownerRoleId', p.ownerRoleId, 'No role')}</div>
+          <div class="field"><label>Staff promote channel</label>${channelSelect('points.promoteChannelId', p.promoteChannelId, { noneLabel: 'Staff chat' })}</div>
+          <div class="field"><label>Ticket category</label><select data-path="points.promoteCategoryId">${categoryOptions(p.promoteCategoryId, 'Staff category')}</select></div>
+          <div class="field"><label>Points leaderboard channel</label>${channelSelect('points.pointsChannelId', p.pointsChannelId, { noneLabel: 'Staff logs' })}</div>
+          ${selectField('Promotion day', 'points.weeklyDay', [['6', 'Saturday'], ['0', 'Sunday'], ['5', 'Friday'], ['1', 'Monday']], 'The week resets at this point.')}
+          ${inputField('Hour (UTC)', 'points.weeklyHour', { type: 'number', help: '0–23. 20 = 8 PM UTC.' })}
+        </div>
+        <div class="foot-actions">
+          <button type="button" class="btn btn-primary" data-action="post-panel" data-kind="promotion">Post promotion panel</button>
+          ${saveButton('points')}
+        </div>
+        <span class="help">Each week the bot DMs the top member a single-use code (WF-…, 128 random bits). They open a ticket with the code and their Discord ID; the owner role is pinged in the private channel.</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Season leaderboard</h3><span class="hint">All points</span></div>
+        <div class="lb">${leaderRows(total, (row) => `${Number(row.points || 0).toFixed(2)} pts`, 'No points yet.')}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>This week</h3><span class="hint">Resets weekly</span></div>
+        <div class="lb">${leaderRows(week, (row) => `${Number(row.week_points || 0).toFixed(2)} pts`, 'No points this week yet.')}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function actionsList(actions = []) {
+  if (!actions.length) return '';
+  const done = actions.filter((action) => !action.result?.error).map((action) => action.tool);
+  const failed = actions.filter((action) => action.result?.error).map((action) => action.tool);
+  const parts = [];
+  if (done.length) parts.push(`did: ${done.join(', ')}`);
+  if (failed.length) parts.push(`failed: ${failed.join(', ')}`);
+  return parts.length ? `\n\n_${parts.join(' · ')}_` : '';
+}
+
+function assistantView() {
+  const a = state.settings.ai;
+  const ready = Boolean(state.config?.aiReady);
+  const chat =
+    state.assistant
+      .map(
+        (item) =>
+          `<div class="chat-msg ${item.role === 'user' ? 'mine' : 'bot'}"><div class="chat-bubble">${md(item.text)}</div></div>`
+      )
+      .join('') ||
+    '<div class="chat-empty">Ask me to create a channel, mute someone, add a role, rename a channel, purge messages or send an announcement.</div>';
+  return `${head(
+    'Assistant',
+    'A staff chatbot on Discord and here on the web. Give it an AI key once and it can act on the server.',
+    saveButton('ai')
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Discord channels</h3><span class="badge ${ready ? 'badge-green' : 'badge-red'}">${ready ? 'Key set' : 'Key missing'}</span></div>
+        <div class="card-sub">In these channels every staff message goes to the assistant. <code>!ai</code> works anywhere staff can talk.</div>
+        <div class="grid-3">
+          ${[0, 1, 2].map((index) => `<div class="field"><label>Channel ${index + 1}</label>${channelSelect(`ai.channelIds.${index}`, a.channelIds?.[index] || '', { noneLabel: 'Not set' })}</div>`).join('')}
+        </div>
+        ${switchRow('Enable the Discord chatbot', 'Turns the channel listener off without removing the key.', 'ai.enabled')}
+        <div class="foot-actions">${saveButton('ai')}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Web chat</h3><span class="hint">Only you see this</span></div>
+        <div class="ai-chat" id="ai-chat">${chat}</div>
+        <div class="ai-input">
+          <textarea id="ai-prompt" rows="2" placeholder="Create a channel called vip-lounge and mute @someone for 10m"></textarea>
+          <button type="button" class="btn btn-primary" data-action="assistant-send">Send</button>
+        </div>
+      </div>
+    </div>
+    <aside>
+      <div class="card">
+        <div class="card-head"><h3>Setup</h3><span class="hint">One time</span></div>
+        <div class="card-sub">The assistant uses an OpenAI-compatible API key. Add it where the bot runs, never in chat:</div>
+        <ul class="check-list">
+          <li><code>AI_API_KEY</code> — your private key</li>
+          <li><code>AI_MODEL</code> — default <code>gpt-4o-mini</code></li>
+          <li><code>AI_BASE_URL</code> — default <code>https://api.openai.com/v1</code></li>
+        </ul>
+        <span class="help">On Render: service → Environment → add AI_API_KEY, then Manual Deploy. Locally: add it to <code>.env</code> and restart.</span>
+      </div>
+      <div class="security-note">The assistant can create channels and roles, mute members, move roles, send messages, rename channels and purge up to 50 messages. It cannot ban, kick or delete channels.</div>
+    </aside>
+  </div>`;
+}
+
+async function sendAssistant() {
+  const box = $('ai-prompt');
+  const prompt = (box?.value || '').trim();
+  if (!prompt) return;
+  state.assistant.push({ role: 'user', text: prompt });
+  renderContent();
+  try {
+    const result = await api(`/api/guilds/${state.guildId}/assistant`, {
+      method: 'POST',
+      body: JSON.stringify({ prompt })
+    });
+    state.assistant.push({ role: 'bot', text: `${result.reply}${actionsList(result.actions)}` });
+    window.WaffleSound?.play('success');
+  } catch (error) {
+    state.assistant.push({ role: 'bot', text: `⚠️ ${error.message}` });
+    window.WaffleSound?.play('error');
+  }
+  renderContent();
+  const chat = $('ai-chat');
+  if (chat) chat.scrollTop = chat.scrollHeight;
+  $('ai-prompt')?.focus();
 }
 
 function notifierView() {
@@ -1736,12 +1993,15 @@ const TABS = {
   suggestions: { label: 'Suggestions', icon: 'sparkles', section: 'suggestions', view: suggestionsView, preview: suggestionsPreview },
   notifier: { label: 'Notifier', icon: 'bell', section: 'notifier', view: notifierView, preview: notifierPreview },
   donutstats: { label: 'DonutStats', icon: 'check', section: 'donutstats', view: donutstatsView, preview: donutStatsPreview },
+  levels: { label: 'Levels', icon: 'sparkles', section: 'levels', view: levelsView },
   prefix: { label: 'Prefix commands', icon: 'send', section: 'prefix', view: prefixView, preview: prefixPreview },
   sticky: { label: 'Sticky note', icon: 'pin', section: 'stickies', view: stickyView, preview: stickyPreview },
   honeypot: { label: 'Wafflepot', icon: 'shield', section: 'honeypot', view: honeypotView, preview: honeypotPreview },
   moderation: { label: 'Moderation', icon: 'shield', section: 'moderation', view: moderationView, preview: moderationPreview },
   logs: { label: 'Audit log', icon: 'list', view: logsView },
   staff: { label: 'Staff', icon: 'users', section: 'staff', view: staffView },
+  points: { label: 'Staff points', icon: 'heart', section: 'points', view: pointsView },
+  assistant: { label: 'Assistant', icon: 'wand', section: 'ai', view: assistantView },
   messages: { label: 'Messages', icon: 'send', view: messagesView, preview: messagesPreview },
   generator: { label: 'Server generator', icon: 'wand', view: generatorView },
   setup: { label: 'Setup & hosting', icon: 'settings', view: setupView }
@@ -1749,9 +2009,9 @@ const TABS = {
 
 const NAV_GROUPS = [
   { label: 'General', tabs: ['overview'] },
-  { label: 'Engagement', tabs: ['tickets', 'prefix', 'welcome', 'giveaways', 'vouches', 'suggestions', 'notifier', 'donutstats', 'sticky'] },
+  { label: 'Engagement', tabs: ['tickets', 'prefix', 'levels', 'welcome', 'giveaways', 'vouches', 'suggestions', 'notifier', 'donutstats', 'sticky'] },
   { label: 'Moderation', tabs: ['moderation', 'logs', 'honeypot'] },
-  { label: 'Staff', tabs: ['staff'] },
+  { label: 'Staff', tabs: ['staff', 'points', 'assistant'] },
   { label: 'Messaging', tabs: ['messages'] },
   { label: 'Setup', tabs: ['generator', 'setup'] }
 ];
@@ -2007,6 +2267,9 @@ async function refreshLight() {
     guild: data.guild,
     meta: data.meta,
     stats: data.stats,
+    levels: data.levels || state.data.levels,
+    points: data.points || state.data.points,
+    pointsWeek: data.pointsWeek || state.data.pointsWeek,
     giveaways: data.giveaways,
     recentVouches: data.recentVouches,
     audit: data.audit || state.data.audit
@@ -2045,7 +2308,9 @@ async function postPanel(kind) {
             ? 'honeypot'
             : kind === 'donutstats'
               ? 'donutstats'
-              : 'notifier';
+              : kind === 'promotion'
+                ? 'points'
+                : 'notifier';
   await saveSection(section, { silent: true });
   const path = {
     tickets: 'tickets.panelChannelId',
@@ -2053,7 +2318,8 @@ async function postPanel(kind) {
     suggestions: 'suggestions.panelChannelId',
     notifier: 'notifier.channelId',
     wafflepot: 'honeypot.channelId',
-    donutstats: 'donutstats.channelId'
+    donutstats: 'donutstats.channelId',
+    promotion: 'points.promoteChannelId'
   }[kind];
   const channelId = getPath(state.settings, path);
   if (!channelId) throw new Error('Pick a panel channel first.');
@@ -2257,6 +2523,14 @@ function onFieldInput(event) {
 document.addEventListener('input', onFieldInput);
 document.addEventListener('change', onFieldInput);
 
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.shiftKey) return;
+  if (event.target?.id === 'ai-prompt') {
+    event.preventDefault();
+    sendAssistant();
+  }
+});
+
 document.addEventListener('click', async (event) => {
   const target = event.target.closest('[data-action]');
   if (!target) return;
@@ -2310,17 +2584,30 @@ document.addEventListener('click', async (event) => {
         break;
       }
       case 'generate-server': {
+        const scope = $('gen-scope')?.value || 'all';
+        const keepChannels = Boolean($('gen-keep-channels')?.checked);
+        const keepRoles = Boolean($('gen-keep-roles')?.checked);
+        const destructive = (scope !== 'roles' && !keepChannels) || (scope !== 'channels' && !keepRoles);
         const confirm = ($('gen-confirm')?.value || '').trim();
-        if (confirm !== 'DELETE-ALL') throw new Error('Type DELETE-ALL in the confirmation box first.');
-        if (!window.confirm('Delete ALL channels and roles in this server and rebuild from the plan? This cannot be undone.')) break;
+        if (destructive) {
+          if (confirm !== 'DELETE-ALL') throw new Error('Type DELETE-ALL in the confirmation box first.');
+          if (!window.confirm('Delete the selected channels and/or roles and rebuild from the plan? This cannot be undone.')) break;
+        }
         const result = await api(`/api/guilds/${state.guildId}/generate`, {
           method: 'POST',
-          body: JSON.stringify({ confirm })
+          body: JSON.stringify({ confirm, scope, keepChannels, keepRoles })
         });
         await openGuild(state.guildId);
         const seconds = result.elapsedMs ? ` in ${(result.elapsedMs / 1000).toFixed(1)}s` : '';
+        const parts = [];
+        if (result.deletedChannels) parts.push(`deleted ${result.deletedChannels} channels`);
+        if (result.deletedRoles) parts.push(`deleted ${result.deletedRoles} roles`);
+        if (result.keptChannels) parts.push(`kept ${result.keptChannels} channels`);
+        if (result.keptRoles) parts.push(`kept ${result.keptRoles} roles`);
+        if (result.createdChannels) parts.push(`created ${result.createdChannels} channels`);
+        if (result.createdRoles) parts.push(`created ${result.createdRoles} roles`);
         toast(
-          `Server rebuilt${seconds} — deleted ${result.deletedChannels} channels and ${result.deletedRoles} roles, created ${result.createdChannels} channels and ${result.createdRoles} roles${result.errorCount ? ` · ${result.errorCount} skipped` : ''}.`
+          `Generator finished${seconds} — ${parts.join(', ')}${result.errorCount ? ` · ${result.errorCount} skipped` : ''}.`
         );
         break;
       }
@@ -2332,6 +2619,9 @@ document.addEventListener('click', async (event) => {
         break;
       case 'send-message':
         await sendMessage();
+        break;
+      case 'assistant-send':
+        await sendAssistant();
         break;
       case 'add-type':
         addType();

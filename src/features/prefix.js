@@ -7,10 +7,15 @@ import {
   PermissionFlagsBits
 } from 'discord.js';
 import {
+  addPointEvent,
+  addPoints,
   addVouch,
+  addWarning,
   createGiveaway,
   findActiveVouch,
   getGiveaway,
+  getLevelRow,
+  getPointsRow,
   getSettings,
   removeVouchById,
   saveSettings,
@@ -26,6 +31,9 @@ import { env } from '../core/env.js';
 import { resolveTarget } from './vouches.js';
 import { donutStatsEmbed, lookupPlayer } from './donutstats.js';
 import { repostSticky } from './sticky.js';
+import { grantCommandXp, levelSummary } from './levels.js';
+import { demoteMember, promoteMember, weekKey } from './points.js';
+import { aiReady, runAssistant } from './ai.js';
 
 export const COMMANDS = [
   { key: 'stick', names: ['stick', 'sticky', 'pin'], usage: 'stick <text>', help: 'Sets the sticky note in this channel.' },
@@ -37,7 +45,17 @@ export const COMMANDS = [
   { key: 'stats', names: ['stats', 'donutstats'], usage: 'stats <ign>', help: 'Shows a DonutSMP player card.' },
   { key: 'prefix', names: ['prefix'], usage: 'prefix', help: 'Shows the current prefix.' },
   { key: 'waffle', names: ['waffle', 'dashboard'], usage: 'waffle', help: 'Links the dashboard and support server.' },
-  { key: 'help', names: ['help', 'commands'], usage: 'help', help: 'Lists every prefix command.' }
+  { key: 'help', names: ['help', 'commands'], usage: 'help', help: 'Lists every prefix command.' },
+  { key: 'mute', names: ['mute', 'timeout'], usage: 'mute @user [10m] <reason>', help: 'Times a member out. Accepts `67s`, `10m`, `2h`, `1d`.' },
+  { key: 'strike', names: ['strike'], usage: 'strike @user <reason>', help: 'Adds a strike (warning) with a required reason.' },
+  { key: 'ban', names: ['ban'], usage: 'ban <user|id> [reason]', help: 'Bans a member or user ID.' },
+  { key: 'unban', names: ['unban'], usage: 'unban <id> [reason]', help: 'Removes a ban by user ID.' },
+  { key: 'role', names: ['role', 'roles'], usage: 'role add|remove @user <role name>', help: 'Adds or removes the closest matching role.' },
+  { key: 'purge', names: ['purge', 'clear'], usage: 'purge <1-100>', help: 'Deletes the newest messages in this channel.' },
+  { key: 'points', names: ['points', 'pts'], usage: 'points [@user] · points add|remove @user <n>', help: 'Shows staff points, or changes them.' },
+  { key: 'demo', names: ['demo', 'demote'], usage: 'demo @user [reason]', help: 'Demotes a staff or builder member one rank.' },
+  { key: 'promo', names: ['promo', 'promote'], usage: 'promo @user [reason]', help: 'Promotes a staff or builder member one rank.' },
+  { key: 'ai', names: ['ai', 'assistant'], usage: 'ai <message>', help: 'Asks the staff assistant to do something.' }
 ];
 
 const ALIASES = new Map();
@@ -72,6 +90,62 @@ function isStaff(message, settings) {
     ...(settings.staff?.roleIds || [])
   ].filter(Boolean);
   return roleIds.some((id) => member.roles?.cache?.has(id));
+}
+
+const TIMEOUT_DURATION = /^(\d{1,4})\s*(s|m|h|d)$/i;
+const UNIT_MS = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+
+export function parseTimeout(value) {
+  const match = String(value || '').match(TIMEOUT_DURATION);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!amount) return null;
+  return amount * UNIT_MS[match[2].toLowerCase()];
+}
+
+export function timeoutLabel(ms) {
+  if (ms >= 86_400_000) return `${Math.round(ms / 86_400_000)}d`;
+  if (ms >= 3_600_000) return `${Math.round(ms / 3_600_000)}h`;
+  if (ms >= 60_000) return `${Math.round(ms / 60_000)}m`;
+  return `${Math.round(ms / 1000)}s`;
+}
+
+async function resolveMember(guild, raw) {
+  const user = raw ? await resolveTarget(guild, raw) : null;
+  if (!user) return { user: null, member: null };
+  const member = await guild.members.fetch(user.id).catch(() => null);
+  return { user, member };
+}
+
+function findRole(guild, query) {
+  const clean = String(query || '').trim().toLowerCase();
+  if (!clean) return null;
+  const byId = guild.roles.cache.get(clean.replace(/[<@&>]/g, ''));
+  if (byId) return byId;
+  const roles = [...guild.roles.cache.values()].filter((role) => role.id !== guild.id && !role.managed);
+  return (
+    roles.find((role) => role.name.toLowerCase() === clean) ||
+    roles.find((role) => role.name.toLowerCase().includes(clean)) ||
+    null
+  );
+}
+
+function roleProblem(message, role) {
+  const me = message.guild.members.me;
+  if (!me?.permissions?.has(PermissionFlagsBits.ManageRoles)) return 'I need the **Manage Roles** permission.';
+  if (role.managed) return 'That role belongs to an integration.';
+  if (role.position >= me.roles.highest.position) return 'That role is above my highest role, so I cannot change it.';
+  const authorHighest = message.member?.roles?.highest?.position ?? 0;
+  const admin = message.member?.permissions?.has(PermissionFlagsBits.Administrator);
+  if (!admin && role.position >= authorHighest) return 'That role is above your highest role.';
+  return '';
+}
+
+export function actionSummary(actions = []) {
+  const done = actions.filter((action) => !action.result?.error).map((action) => action.tool);
+  const failed = actions.filter((action) => action.result?.error).map((action) => `${action.tool} (${action.result.error})`);
+  if (!done.length && !failed.length) return '';
+  return `\n-# Actions: ${done.join(', ') || 'none'}${failed.length ? ` · failed: ${failed.join(', ')}` : ''}`;
 }
 
 async function stickCommand(message, { text }, settings) {
@@ -260,6 +334,235 @@ async function statsCommand(message, { text, prefix }) {
   }
 }
 
+async function muteCommand(message, { args, prefix }, settings) {
+  if (!isStaff(message, settings)) return notice(message, 'You need a staff role to mute members.');
+  const { user, member } = await resolveMember(message.guild, args[0]);
+  if (!user) return notice(message, `Usage: \`${prefix}mute @user [10m] <reason>\``);
+  if (!member) return notice(message, `**${user.username}** is not in this server. Use a timeout on a member who is here.`);
+  if (member.permissions?.has(PermissionFlagsBits.Administrator)) {
+    return notice(message, 'You cannot mute an administrator.');
+  }
+  let rest = args.slice(1);
+  let durationMs = 10 * 60_000;
+  const parsed = parseTimeout(rest[0]);
+  if (parsed) {
+    durationMs = parsed;
+    rest = rest.slice(1);
+  }
+  durationMs = Math.min(durationMs, 28 * 86_400_000);
+  const reason = rest.join(' ').trim();
+  if (reason.length < 2) {
+    return notice(message, `A reason is required: \`${prefix}mute @user ${timeoutLabel(durationMs)} reason\``);
+  }
+  try {
+    await member.timeout(durationMs, `${message.author.tag}: ${truncate(reason, 400)}`);
+  } catch (error) {
+    return notice(message, `I could not mute **${user.username}**: ${error.message}`);
+  }
+  await notice(
+    message,
+    `🔇 **${user.username}** is muted for **${timeoutLabel(durationMs)}**.\nReason: ${reason}`,
+    9000
+  );
+}
+
+async function strikeCommand(message, { args, prefix }, settings) {
+  if (!isStaff(message, settings)) return notice(message, 'You need a staff role to add strikes.');
+  const { user } = await resolveMember(message.guild, args[0]);
+  if (!user) return notice(message, `Usage: \`${prefix}strike @user <reason>\``);
+  const reason = args.slice(1).join(' ').trim();
+  if (reason.length < 2) return notice(message, `A reason is required: \`${prefix}strike @user reason\``);
+  const { count } = addWarning({
+    guildId: message.guild.id,
+    userId: user.id,
+    moderatorId: message.author.id,
+    source: 'strike',
+    reason
+  });
+  await notice(
+    message,
+    `⚠️ Strike **#${count}** added to **${user.username}**.\nReason: ${reason}`,
+    9000
+  );
+}
+
+async function banCommand(message, { args, prefix }) {
+  if (!message.member?.permissions?.has(PermissionFlagsBits.BanMembers)) {
+    return notice(message, 'You need the **Ban Members** permission.');
+  }
+  const { user } = await resolveMember(message.guild, args[0]);
+  if (!user) return notice(message, `Usage: \`${prefix}ban <user|id> [reason]\``);
+  if (user.id === message.author.id) return notice(message, 'You cannot ban yourself.');
+  const reason = args.slice(1).join(' ').trim() || 'No reason provided';
+  try {
+    await message.guild.bans.create(user.id, { reason: `${message.author.tag}: ${truncate(reason, 400)}` });
+  } catch (error) {
+    return notice(message, `I could not ban **${user.username}**: ${error.message}`);
+  }
+  await notice(message, `🔨 **${user.username}** was banned.\nReason: ${reason}`, 9000);
+}
+
+async function unbanCommand(message, { args, prefix }) {
+  if (!message.member?.permissions?.has(PermissionFlagsBits.BanMembers)) {
+    return notice(message, 'You need the **Ban Members** permission.');
+  }
+  const id = String(args[0] || '').replace(/[<@!>]/g, '');
+  if (!/^\d{16,22}$/.test(id)) return notice(message, `Usage: \`${prefix}unban <user id> [reason]\``);
+  const banned = await message.guild.bans.fetch(id).catch(() => null);
+  if (!banned) return notice(message, `**${id}** is not banned in this server.`);
+  const reason = args.slice(1).join(' ').trim() || 'No reason provided';
+  try {
+    await message.guild.bans.remove(id, `${message.author.tag}: ${truncate(reason, 400)}`);
+  } catch (error) {
+    return notice(message, `I could not unban **${id}**: ${error.message}`);
+  }
+  await notice(message, `✅ **${banned.user.username}** was unbanned.\nReason: ${reason}`, 9000);
+}
+
+async function roleCommand(message, { args, prefix }, settings) {
+  if (!isStaff(message, settings)) return notice(message, 'You need a staff role to change roles.');
+  const mode = String(args[0] || '').toLowerCase();
+  if (mode !== 'add' && mode !== 'remove') {
+    return notice(message, `Usage: \`${prefix}role add|remove @user <role name>\``);
+  }
+  const { user, member } = await resolveMember(message.guild, args[1]);
+  if (!user) return notice(message, `Usage: \`${prefix}role ${mode} @user <role name>\``);
+  if (!member) return notice(message, `**${user.username}** is not in this server.`);
+  const query = args.slice(2).join(' ').trim();
+  if (!query) return notice(message, `Tell me which role: \`${prefix}role ${mode} @user <role name>\``);
+  const role = findRole(message.guild, query);
+  if (!role) return notice(message, `No role looks like **${query}**.`);
+  const problem = roleProblem(message, role);
+  if (problem) return notice(message, problem);
+  if (mode === 'add' && member.roles.cache.has(role.id)) {
+    return notice(message, `**${user.username}** already has **${role.name}**.`);
+  }
+  if (mode === 'remove' && !member.roles.cache.has(role.id)) {
+    return notice(message, `**${user.username}** does not have **${role.name}**.`);
+  }
+  try {
+    if (mode === 'add') await member.roles.add(role, `${message.author.tag}: role add`);
+    else await member.roles.remove(role, `${message.author.tag}: role remove`);
+  } catch (error) {
+    return notice(message, `I could not ${mode} **${role.name}**: ${error.message}`);
+  }
+  await notice(message, `${mode === 'add' ? '✅' : '➖'} **${role.name}** ${mode === 'add' ? 'added to' : 'removed from'} **${user.username}**.`, 9000);
+}
+
+async function purgeCommand(message, { args, prefix }) {
+  if (!message.member?.permissions?.has(PermissionFlagsBits.ManageMessages)) {
+    return notice(message, 'You need the **Manage Messages** permission.');
+  }
+  const count = Number(String(args[0] || '').replace(/[^0-9]/g, ''));
+  if (!count || count < 1 || count > 100) return notice(message, `Usage: \`${prefix}purge <1-100>\``);
+  await message.delete().catch(() => null);
+  const deleted = await message.channel.bulkDelete(count, true).catch(() => null);
+  if (!deleted) return notice(message, 'I could not delete those messages. Messages older than 14 days cannot be bulk deleted.');
+  return notice(message, `🧹 Deleted **${deleted.size}** message${deleted.size === 1 ? '' : 's'}.`, 6000);
+}
+
+async function pointsCommand(message, { args, prefix }, settings) {
+  const sub = String(args[0] || '').toLowerCase();
+  if (sub === 'add' || sub === 'remove') {
+    if (!message.member?.permissions?.has(PermissionFlagsBits.ManageGuild)) {
+      return notice(message, 'You need **Manage Server** to change staff points.');
+    }
+    const { user } = await resolveMember(message.guild, args[1]);
+    const amount = Number(args[2]);
+    if (!user || !Number.isFinite(amount) || amount <= 0) {
+      return notice(message, `Usage: \`${prefix}points ${sub} @user <number>\``);
+    }
+    const current = getPointsRow(message.guild.id, user.id);
+    const currentPoints = Number(current?.points || 0);
+    if (sub === 'remove' && currentPoints <= 0) {
+      return notice(message, `**${user.username}** already has 0 points.`);
+    }
+    const delta = sub === 'add' ? amount : -Math.min(amount, currentPoints);
+    const row = addPoints({ guildId: message.guild.id, userId: user.id, points: delta, weekPoints: delta, weekKey: weekKey() });
+    addPointEvent({
+      guildId: message.guild.id,
+      userId: user.id,
+      kind: 'manual',
+      amount: delta,
+      note: `${message.author.tag}: points ${sub}`
+    });
+    const total = Number(row?.points || 0).toFixed(2);
+    const week = Number(row?.week_points || 0).toFixed(2);
+    return notice(message, `✅ **${user.username}** now has **${total} points** this season (week: ${week}).`, 9000);
+  }
+
+  const { user } = args.length ? await resolveMember(message.guild, args[0]) : { user: message.author };
+  if (!user) return notice(message, 'I could not find that member.');
+  const level = levelSummary(getLevelRow(message.guild.id, user.id));
+  const row = getPointsRow(message.guild.id, user.id);
+  const embed = new EmbedBuilder()
+    .setColor(hexToInt(ORANGE))
+    .setTitle(`📊 ${user.displayName || user.username}`)
+    .setThumbnail(user.displayAvatarURL({ extension: 'png', size: 128 }))
+    .addFields(
+      { name: 'Level', value: `**${level.level}** · ${level.tier}`, inline: true },
+      { name: 'XP', value: `${level.xp} / ${level.nextAt} (${level.remaining} to go)`, inline: true },
+      { name: 'Messages', value: String(level.messages), inline: true },
+      { name: 'Voice time', value: `${Math.round(level.voiceSeconds / 60)} min`, inline: true },
+      { name: 'Staff points', value: `**${Number(row?.points || 0).toFixed(2)}**`, inline: true },
+      { name: 'This week', value: `${Number(row?.week_points || 0).toFixed(2)}`, inline: true },
+      { name: 'Builder points', value: `${Number(row?.builder_points || 0).toFixed(2)}`, inline: true },
+      { name: 'Tickets claimed', value: String(Number(row?.tickets || 0)), inline: true },
+      { name: 'Giveaways hosted', value: String(Number(row?.giveaways || 0)), inline: true }
+    )
+    .setTimestamp();
+  return message.reply({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null);
+}
+
+async function demoCommand(message, { args, prefix }) {
+  if (!message.member?.permissions?.has(PermissionFlagsBits.ManageGuild)) {
+    return notice(message, 'You need **Manage Server** to demote members.');
+  }
+  const { user, member } = await resolveMember(message.guild, args[0]);
+  if (!user) return notice(message, `Usage: \`${prefix}demo @user [reason]\``);
+  if (!member) return notice(message, `**${user.username}** is not in this server.`);
+  const reason = args.slice(1).join(' ').trim() || 'No reason provided';
+  const result = await demoteMember(member, message.guild);
+  if (!result.ok) return notice(message, result.reason);
+  return notice(message, `🔻 **${user.username}** demoted: **${result.from}** → **${result.to}**.\nReason: ${reason}`, 9000);
+}
+
+async function promoCommand(message, { args, prefix }) {
+  if (!message.member?.permissions?.has(PermissionFlagsBits.ManageGuild)) {
+    return notice(message, 'You need **Manage Server** to promote members.');
+  }
+  const { user, member } = await resolveMember(message.guild, args[0]);
+  if (!user) return notice(message, `Usage: \`${prefix}promo @user [reason]\``);
+  if (!member) return notice(message, `**${user.username}** is not in this server.`);
+  const reason = args.slice(1).join(' ').trim() || 'No reason provided';
+  const result = await promoteMember(member, message.guild);
+  if (!result.ok) return notice(message, result.reason);
+  return notice(message, `🔼 **${user.username}** promoted: **${result.from}** → **${result.to}**.\nReason: ${reason}`, 9000);
+}
+
+async function aiCommand(message, { text, prefix }, settings) {
+  if (!isStaff(message, settings)) return notice(message, 'You need a staff role to use the assistant.');
+  if (!aiReady()) {
+    return notice(message, `The assistant needs an AI key first. Add \`AI_API_KEY\` to the bot environment, then restart.`);
+  }
+  const prompt = text.trim();
+  if (!prompt) return notice(message, `Usage: \`${prefix}ai create a channel called vip-lounge\``);
+  await message.channel.sendTyping().catch(() => null);
+  try {
+    const { reply, actions } = await runAssistant({
+      guild: message.guild,
+      actor: message.author,
+      prompt,
+      historyKey: `${message.guild.id}:${message.channelId}`
+    });
+    return message
+      .reply({ content: `${truncate(reply, 1700)}${actionSummary(actions)}`, allowedMentions: { parse: [] } })
+      .catch(() => null);
+  } catch (error) {
+    return notice(message, `The assistant failed: ${error.message}`, 12_000);
+  }
+}
+
 function prefixCommand(message, _ctx, settings) {
   return notice(
     message,
@@ -306,8 +609,21 @@ const HANDLERS = {
   stats: statsCommand,
   prefix: prefixCommand,
   waffle: waffleCommand,
-  help: helpCommand
+  help: helpCommand,
+  mute: muteCommand,
+  strike: strikeCommand,
+  ban: banCommand,
+  unban: unbanCommand,
+  role: roleCommand,
+  purge: purgeCommand,
+  points: pointsCommand,
+  demo: demoCommand,
+  promo: promoCommand,
+  ai: aiCommand
 };
+
+const XP_EXEMPT = new Set(['help', 'prefix', 'waffle']);
+const commandXpAt = new Map();
 
 export function parsePrefix(content, config) {
   if (!config?.enabled) return null;
@@ -334,6 +650,13 @@ export async function handlePrefix(message) {
   const ctx = { args: parsed.args, text: parsed.text, prefix: parsed.prefix };
   try {
     await HANDLERS[parsed.key](message, ctx, settings);
+    if (!XP_EXEMPT.has(parsed.key)) {
+      const key = `${message.guild.id}:${message.author.id}`;
+      if (Date.now() - (commandXpAt.get(key) || 0) > 30_000) {
+        commandXpAt.set(key, Date.now());
+        await grantCommandXp(message, settings).catch(() => null);
+      }
+    }
   } catch (error) {
     console.error(`[prefix] ${parsed.key} failed:`, error.message);
     await notice(message, `That command failed: ${error.message}`, 8000);

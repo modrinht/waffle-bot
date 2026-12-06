@@ -8,6 +8,8 @@ import { getClient, isBotReady } from '../bot.js';
 import {
   addAudit,
   addEntry,
+  addLevelXp,
+  addPoints,
   createGiveaway,
   ensureGuild,
   getMeta,
@@ -16,6 +18,8 @@ import {
   guildStats,
   listAudit,
   listGiveaways,
+  listLevels,
+  listPoints,
   listVouches,
   patchSettings,
   saveSettings,
@@ -26,6 +30,9 @@ import { ensureWaffleAdminRole, uploadWaffleEmojis } from '../core/assets.js';
 import { sendBroadcast } from '../features/webhook.js';
 import { postTicketPanel } from '../features/tickets.js';
 import { endGiveaway, rerollGiveaway } from '../features/giveaways.js';
+import { levelSummary } from '../features/levels.js';
+import { postPromotionPanel, weekKey } from '../features/points.js';
+import { aiReady, runAssistant } from '../features/ai.js';
 import { postVouchPanel } from '../features/vouches.js';
 import { postSuggestionPanel } from '../features/suggestions.js';
 import { postNotifierPanel } from '../features/notifier.js';
@@ -106,8 +113,50 @@ function demoMeta() {
   };
 }
 
+function seedDemoProgress() {
+  if (getMeta('demo_levels') === '1') return;
+  const sample = [
+    ['950000000000010001', 4200],
+    ['950000000000010002', 2500],
+    ['950000000000010003', 1800],
+    ['950000000000010004', 900],
+    ['950000000000010005', 600],
+    ['950000000000010006', 300],
+    ['950000000000010007', 120],
+    ['950000000000010008', 60]
+  ];
+  for (const [userId, xp] of sample) {
+    addLevelXp({ guildId: DEMO.guild.id, userId, xp, messages: Math.round(xp / 20), voiceSeconds: xp * 6 });
+  }
+  const key = weekKey();
+  addPoints({
+    guildId: DEMO.guild.id,
+    userId: DEMO.user.id,
+    points: 18.5,
+    weekPoints: 6.5,
+    messages: 3200,
+    tickets: 15,
+    giveaways: 2,
+    weekKey: key
+  });
+  sample.slice(0, 4).forEach(([userId], index) => {
+    addPoints({
+      guildId: DEMO.guild.id,
+      userId,
+      points: 12 - index * 2.5,
+      weekPoints: 5 - index,
+      messages: 1800 - index * 300,
+      tickets: 8 - index,
+      giveaways: 1,
+      weekKey: key
+    });
+  });
+  setMeta('demo_levels', '1');
+}
+
 function seedDemo() {
   ensureGuild(DEMO.guild.id);
+  seedDemoProgress();
   if (getMeta('demo_seeded') === '1') return;
   const settings = getSettings(DEMO.guild.id);
   settings.staffRoleId = DEMO.roles.staff;
@@ -509,6 +558,7 @@ export function createApp() {
       oauthReady: env.oauthReady,
       demo: env.demo,
       botReady: isBotReady(),
+      aiReady: aiReady(),
       clientId: env.clientId || null,
       supportServer: env.supportServer,
       publicUrl: env.publicUrl,
@@ -564,6 +614,7 @@ export function createApp() {
         channel_id: giveaway.channel_id,
         host_id: giveaway.host_id
       }));
+      const levels = listLevels(id, 50).map((row) => ({ userId: row.user_id, ...levelSummary(row) }));
       res.json({
         guild: {
           ...req.guildEntry,
@@ -576,6 +627,9 @@ export function createApp() {
         giveaways,
         recentVouches: listVouches(id, 5),
         audit: listAudit(id, 80),
+        levels,
+        points: listPoints(id, { week: false, limit: 50 }),
+        pointsWeek: listPoints(id, { week: true, limit: 50 }),
         demo
       });
     })
@@ -612,6 +666,9 @@ export function createApp() {
         'logging',
         'staff',
         'prefix',
+        'levels',
+        'points',
+        'ai',
         'general'
       ];
       if (!allowed.includes(section)) return res.status(400).json({ error: 'Unknown settings section.' });
@@ -720,6 +777,14 @@ export function createApp() {
         });
         if (channelId && channelId !== settings.donutstats.channelId) {
           settings.donutstats.channelId = channelId;
+          saveSettings(req.params.id, settings);
+        }
+      } else if (kind === 'promotion') {
+        const channelId =
+          requestedChannel || settings.points.promoteChannelId || settings.staff?.chatChannelId;
+        message = await postPromotionPanel(getClient(), guild, settings, channelId);
+        if (channelId && channelId !== settings.points.promoteChannelId) {
+          settings.points.promoteChannelId = channelId;
           saveSettings(req.params.id, settings);
         }
       } else {
@@ -877,13 +942,42 @@ export function createApp() {
       if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
       const guild = liveGuild(req, res);
       if (!guild) return;
-      if (String(req.body?.confirm || '') !== 'DELETE-ALL') {
+      const scope = ['all', 'channels', 'roles'].includes(req.body?.scope) ? req.body.scope : 'all';
+      const keepChannels = Boolean(req.body?.keepChannels);
+      const keepRoles = Boolean(req.body?.keepRoles);
+      const destructive = (scope !== 'roles' && !keepChannels) || (scope !== 'channels' && !keepRoles);
+      if (destructive && String(req.body?.confirm || '') !== 'DELETE-ALL') {
         return res.status(400).json({
-          error: 'Type DELETE-ALL to confirm. This deletes every channel and role first.'
+          error: 'Type DELETE-ALL to confirm. This deletes channels and/or roles first.'
         });
       }
-      const result = await generateServer(guild);
+      const result = await generateServer(guild, { scope, keepChannels, keepRoles });
       res.json({ ok: true, ...result });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/assistant',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot to use the assistant.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      if (!aiReady()) {
+        return res.status(400).json({ error: 'The assistant needs AI_API_KEY in the bot environment.' });
+      }
+      const prompt = String(req.body?.prompt || '').trim();
+      if (!prompt) return res.status(400).json({ error: 'Type a message first.' });
+      if (prompt.length > 2000) return res.status(400).json({ error: 'Keep the message under 2000 characters.' });
+      const { reply, actions } = await runAssistant({
+        guild,
+        actor: { id: req.session.user.id, tag: req.session.user.username },
+        prompt,
+        historyKey: `${guild.id}:web:${req.session.user.id}`
+      });
+      res.json({ ok: true, reply, actions });
     })
   );
 

@@ -407,13 +407,15 @@ function contextBlock(guild) {
   return [`Server: ${guild.name}`, `Text channels: ${channels || 'none'}`, `Roles: ${roles || 'none'}`].join('\n');
 }
 
-function systemPrompt(guild) {
+function systemPrompt(guild, { staff = true } = {}) {
   return [
-    'You are Waffle Assistant, the staff helper inside a Discord server managed by Waffle Bot.',
+    'You are Waffle Assistant, the helper inside a Discord server managed by Waffle Bot.',
     'You can take real actions with the provided tools: create text, voice and category channels, create, edit and delete roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge messages and create invites.',
     '',
     'Rules:',
-    '- Only staff talk to you. Be brief and useful; confirm what you did in one or two sentences.',
+    staff
+      ? '- Only staff talk to you. Be brief and useful; confirm what you did in one or two sentences.'
+      : '- You are talking to a regular member, not staff. You may chat, answer questions about the server and look things up, but every action tool will refuse you. Politely decline change or moderation requests and tell them to ask staff.',
     '- Staff are in charge: only do what they explicitly ask, never act on your own initiative.',
     '- Bans, kicks, jails, deletions and purges are allowed when staff ask for them. Say exactly what you did.',
     '- Tools refuse the server owner, Waffle Bot itself and anyone ranked at or above Waffle Bot. If a tool refuses, explain the rule instead of trying another tool.',
@@ -451,7 +453,10 @@ function requirePermission(guild, bit, error) {
   return '';
 }
 
-export async function executeTool(name, args = {}, guild, actor) {
+export async function executeTool(name, args = {}, guild, actor, { staff = true } = {}) {
+  if (!staff && name !== 'list_channels' && name !== 'list_roles' && name !== 'member_info') {
+    return { error: 'staff_only' };
+  }
   const reason = `Waffle Assistant (${actorTag(actor)})`;
   const me = guild.members.me;
   switch (name) {
@@ -745,21 +750,47 @@ function isStaffMember(member, settings) {
   return roleIds.some((id) => member.roles?.cache?.has(id));
 }
 
+export function assistantTrigger(content, { botId, mentioned = false, repliedToBot = false } = {}) {
+  const raw = String(content || '');
+  const addressed = /^\s*waffle\b/i.test(raw);
+  if (!mentioned && !repliedToBot && !addressed) return null;
+  let prompt = botId ? raw.replace(new RegExp(`<@!?${botId}>`, 'g'), ' ') : raw;
+  prompt = prompt.replace(/^\s*waffle\b[,:]?\s*/i, '').trim();
+  return prompt;
+}
+
 export async function handleMessage(message) {
   const guild = message?.guild;
   if (!guild || message.author?.bot || message.system || message.webhookId) return;
   const settings = getSettings(guild.id);
-  if (!settings.ai?.enabled) return;
-  if (!(settings.ai.channelIds || []).includes(message.channelId)) return;
+  if (!settings.ai?.enabled || !aiReady()) return;
   const prefix = settings.prefix?.value;
   if (prefix && String(message.content || '').startsWith(prefix)) return;
-  if (!isStaffMember(message.member, settings) || !aiReady()) return;
+  const botId = message.client?.user?.id;
+  const mentioned = Boolean(botId && message.mentions?.users?.has?.(botId));
+  const repliedToBot = Boolean(botId && message.mentions?.repliedUser?.id === botId);
+  const triggered = assistantTrigger(message.content, { botId, mentioned, repliedToBot });
+  const inAiChannel = (settings.ai.channelIds || []).includes(message.channelId);
+  if (triggered === null && !inAiChannel) return;
+  const staff = isStaffMember(message.member, settings);
+  if (triggered === null && !staff) return;
+  const prompt = (triggered ?? String(message.content || '')).trim();
+  if (!prompt) {
+    await message
+      .reply({
+        content: 'Hey! Tell me what you need, for example: “Waffle make a channel called vip-lounge”.',
+        allowedMentions: { parse: [] }
+      })
+      .catch(() => null);
+    return;
+  }
   await message.channel.sendTyping().catch(() => null);
   try {
     const { reply, actions } = await runAssistant({
       guild,
       actor: message.member || message.author,
-      prompt: message.content,
+      prompt,
+      staff,
       historyKey: `${guild.id}:${message.channelId}`
     });
     const done = actions.filter((action) => !action.result?.error).map((action) => action.tool);
@@ -779,13 +810,13 @@ export async function handleMessage(message) {
   }
 }
 
-export async function runAssistant({ guild, actor, prompt, historyKey = '' }) {
+export async function runAssistant({ guild, actor, prompt, historyKey = '', staff = true }) {
   if (!env.aiReady) {
     throw new Error('The assistant is not configured. Add AI_API_KEY to the bot environment first.');
   }
   const key = historyKey || `${guild.id}:${actor?.id || 'web'}`;
   pushHistory(key, 'user', clamp(prompt, 4000));
-  const messages = [{ role: 'system', content: systemPrompt(guild) }, ...historyFor(key)];
+  const messages = [{ role: 'system', content: systemPrompt(guild, { staff }) }, ...historyFor(key)];
   const actions = [];
   let reply = '';
 
@@ -819,7 +850,9 @@ export async function runAssistant({ guild, actor, prompt, historyKey = '' }) {
       for (const call of message.tool_calls) {
         let result;
         try {
-          result = await executeTool(call.function.name, JSON.parse(call.function.arguments || '{}'), guild, actor);
+          result = await executeTool(call.function.name, JSON.parse(call.function.arguments || '{}'), guild, actor, {
+            staff
+          });
         } catch (error) {
           result = { error: error.message };
         }

@@ -1567,7 +1567,7 @@ function assistantView() {
     <div>
       <div class="card">
         <div class="card-head"><h3>Discord channels</h3><span class="badge ${ready ? 'badge-green' : 'badge-red'}">${ready ? 'Key set' : 'Key missing'}</span></div>
-        <div class="card-sub">In these channels every staff message goes to the assistant. <code>!ai</code> works anywhere staff can talk.</div>
+        <div class="card-sub">In these channels every staff message goes to the assistant. Anywhere else, mention it, reply to it, or start a message with <b>Waffle</b>. Staff get every action; members can chat and look things up only.</div>
         <div class="grid-3">
           ${[0, 1, 2].map((index) => `<div class="field"><label>Channel ${index + 1}</label>${channelSelect(`ai.channelIds.${index}`, a.channelIds?.[index] || '', { noneLabel: 'Not set' })}</div>`).join('')}
         </div>

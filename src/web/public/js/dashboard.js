@@ -1549,6 +1549,20 @@ function actionsList(actions = []) {
 function assistantView() {
   const a = state.settings.ai;
   const ready = Boolean(state.config?.aiReady);
+  const panels = state.data?.reactionRoles || [];
+  const panelRows = panels
+    .map(
+      (panel) => `<div class="list-row">
+    <div class="grow">
+      <div class="title">${panel.roles.length} role${panel.roles.length === 1 ? '' : 's'} · <a href="${esc(panel.url)}" target="_blank" rel="noopener">open message</a></div>
+      <div class="sub">${esc(panel.roles.join(' · '))}</div>
+    </div>
+    <div class="tab-actions">
+      <button type="button" class="btn btn-danger btn-small" data-action="reactionrole-delete" data-message="${esc(panel.messageId)}">Delete</button>
+    </div>
+  </div>`
+    )
+    .join('');
   const chat =
     state.assistant
       .map(
@@ -1556,10 +1570,10 @@ function assistantView() {
           `<div class="chat-msg ${item.role === 'user' ? 'mine' : 'bot'}"><div class="chat-bubble">${md(item.text)}</div></div>`
       )
       .join('') ||
-    '<div class="chat-empty">Ask me to create a channel or role, mute, jail, kick or ban someone, purge messages, send an announcement or delete a channel.</div>';
+    '<div class="chat-empty">Ask me to create a channel or role, mute, jail, kick or ban someone, purge messages, post a reaction-role panel with buttons, send an announcement or delete a channel.</div>';
   return `${head(
     'Assistant',
-    'A staff chatbot on Discord and here on the web. Give it an AI key once and it can act on the server.',
+    'A staff chatbot on Discord and here on the web. It can moderate, build channels and roles, and post interactive reaction-role panels with buttons.',
     saveButton('ai')
   )}
   ${demoBanner()}
@@ -1573,6 +1587,11 @@ function assistantView() {
         </div>
         ${switchRow('Enable the Discord chatbot', 'Turns the channel listener off without removing the key.', 'ai.enabled')}
         <div class="foot-actions">${saveButton('ai')}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Reaction roles</h3><span class="hint">${panels.length} panel${panels.length === 1 ? '' : 's'}</span></div>
+        <div class="card-sub">Ask the assistant to make one: “Waffle post a reaction-role panel with buttons for 🎮 Gamer and 🎨 Artist”. Members click to add or remove their role.</div>
+        ${panels.length ? `<div class="row-list">${panelRows}</div>` : '<div class="empty">No panels yet. Ask the assistant in Discord or in the web chat below.</div>'}
       </div>
       <div class="card">
         <div class="card-head"><h3>Web chat</h3><button type="button" class="btn btn-ghost btn-small" data-action="assistant-reset">New chat</button></div>
@@ -1595,7 +1614,7 @@ function assistantView() {
         </ul>
         <span class="help">On Render: service → Environment → add AI_API_KEY, then Manual Deploy. Locally: add it to <code>.env</code> and restart.</span>
       </div>
-      <div class="security-note">The assistant can create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge up to 100 messages and create invites. It refuses the server owner, Waffle Bot itself and members ranked at or above the bot (or above you).</div>
+      <div class="security-note">The assistant can create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge up to 100 messages, create invites, post reaction-role panels with buttons or emoji, add reactions and run polls. It refuses the server owner, Waffle Bot itself and members ranked at or above the bot (or above you).</div>
     </aside>
   </div>`;
 }
@@ -2307,6 +2326,7 @@ async function refreshLight() {
     pointsWeek: data.pointsWeek || state.data.pointsWeek,
     giveaways: data.giveaways,
     recentVouches: data.recentVouches,
+    reactionRoles: data.reactionRoles || state.data.reactionRoles,
     audit: data.audit || state.data.audit
   };
 }
@@ -2387,8 +2407,15 @@ async function repairSetup() {
   toast(`Setup repaired — role ${result.roleCreated ? 'created' : 'ok'}, ${result.emojiUploaded} emojis uploaded${channels}.`);
 }
 
-async function endGiveaway(id) {
-  if (!window.confirm('End this giveaway now and pick the winners?')) return;
+async function deleteReactionPanel(messageId) {
+  if (!window.confirm('Delete this reaction-role panel and its Discord message?')) return;
+  await api(`/api/guilds/${state.guildId}/reactionroles/${messageId}`, { method: 'DELETE' });
+  state.data.reactionRoles = (state.data.reactionRoles || []).filter((panel) => panel.messageId !== messageId);
+  render();
+  toast('Reaction-role panel deleted.');
+}
+
+async function endGiveaway(id) {  if (!window.confirm('End this giveaway now and pick the winners?')) return;
   const result = await api(`/api/guilds/${state.guildId}/giveaways/${id}/end`, { method: 'POST' });
   await refreshLight();
   render();
@@ -2677,6 +2704,9 @@ document.addEventListener('click', async (event) => {
       }
       case 'end-gw':
         await endGiveaway(target.dataset.id);
+        break;
+      case 'reactionrole-delete':
+        await deleteReactionPanel(target.dataset.message);
         break;
       case 'reroll-gw':
         await rerollGiveaway(target.dataset.id);

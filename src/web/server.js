@@ -21,6 +21,8 @@ import {
   listGiveaways,
   listLevels,
   listPoints,
+  listReactionRolePanels,
+  deleteReactionRolePanel,
   listVouches,
   patchSettings,
   saveSettings,
@@ -616,6 +618,12 @@ export function createApp() {
         host_id: giveaway.host_id
       }));
       const levels = listLevels(id, 50).map((row) => ({ userId: row.user_id, ...levelSummary(row) }));
+      const reactionRoles = listReactionRolePanels(id).map((panel) => ({
+        messageId: panel.messageId,
+        channelId: panel.channelId,
+        url: `https://discord.com/channels/${id}/${panel.channelId}/${panel.messageId}`,
+        roles: panel.options.map((option) => option.label)
+      }));
       res.json({
         guild: {
           ...req.guildEntry,
@@ -629,6 +637,7 @@ export function createApp() {
         recentVouches: listVouches(id, 5),
         audit: listAudit(id, 80),
         levels,
+        reactionRoles,
         points: listPoints(id, { week: false, limit: 50 }),
         pointsWeek: listPoints(id, { week: true, limit: 50 }),
         generator: demo ? { canUndo: false, canRedo: false } : generatorStatus(id),
@@ -1049,6 +1058,22 @@ export function createApp() {
     asyncHandler(async (req, res) => {
       const cleared = clearHistory(`${req.params.id}:web:${req.session.user.id}`);
       res.json({ ok: true, cleared: Boolean(cleared) });
+    })
+  );
+
+  app.delete(
+    '/api/guilds/:id/reactionroles/:messageId',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      const panel = listReactionRolePanels(req.params.id).find((item) => item.messageId === req.params.messageId);
+      if (!panel) return res.status(404).json({ error: 'That reaction-role panel was not found.' });
+      deleteReactionRolePanel(req.params.id, panel.messageId);
+      const guild = getClient()?.guilds?.cache?.get(req.params.id);
+      const channel = guild?.channels?.cache?.get(panel.channelId);
+      const message = await channel?.messages?.fetch(panel.messageId).catch(() => null);
+      if (message) await message.delete().catch(() => null);
+      res.json({ ok: true });
     })
   );
 

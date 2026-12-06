@@ -17,7 +17,7 @@ import {
 } from './core/db.js';
 import { ensureWaffleAdminRole, uploadWaffleEmojis } from './core/assets.js';
 import { commands, commandMap } from './commands/index.js';
-import { routeComponent, handleMessage, handleMemberAdd, memberRole } from './features/index.js';
+import { routeComponent, handleMessage, handleMemberAdd, memberRole, reactionroles } from './features/index.js';
 import { ensureFeatureChannels } from './features/channels.js';
 import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
@@ -137,11 +137,12 @@ export async function startBot() {
         GatewayIntentBits.Guilds,
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.GuildMessageReactions,
         GatewayIntentBits.GuildModeration,
         GatewayIntentBits.GuildVoiceStates,
         ...(messageContent ? [GatewayIntentBits.MessageContent] : [])
       ],
-      partials: [Partials.Message, Partials.Channel]
+      partials: [Partials.Message, Partials.Channel, Partials.Reaction, Partials.User]
     });
 
   function wire(client) {
@@ -214,6 +215,18 @@ export async function startBot() {
 
     client.on(Events.MessageCreate, (message) => {
       handleMessage(message).catch((error) => console.error('[message]', error));
+    });
+
+    client.on(Events.MessageReactionAdd, (reaction, user) => {
+      reactionroles
+        .handleReaction(reaction, user, true)
+        .catch((error) => console.error('[reaction] add:', error.message));
+    });
+
+    client.on(Events.MessageReactionRemove, (reaction, user) => {
+      reactionroles
+        .handleReaction(reaction, user, false)
+        .catch((error) => console.error('[reaction] remove:', error.message));
     });
 
     client.on(Events.MessageDelete, (message) => {

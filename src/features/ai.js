@@ -1,7 +1,15 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { env } from '../core/env.js';
-import { clearAiHistory, getSettings, loadAiHistory, saveAiHistory } from '../core/db.js';
+import {
+  clearAiHistory,
+  deleteReactionRolePanel,
+  getSettings,
+  listReactionRolePanels,
+  loadAiHistory,
+  saveAiHistory
+} from '../core/db.js';
 import { jailMember, releaseJail } from './jail.js';
+import { createRolePanel, resolveEmoji } from './reactionroles.js';
 
 const P = PermissionFlagsBits;
 const histories = new Map();
@@ -40,6 +48,13 @@ function memberQuery(guild, query) {
   return String(query || '')
     .replace(/[<@!>]/g, '')
     .trim();
+}
+
+function parseMessageId(value) {
+  const raw = String(value || '').trim();
+  const link = raw.match(/\/channels\/\d+\/\d+\/(\d+)/);
+  if (link) return link[1];
+  return /^\d{16,22}$/.test(raw) ? raw : null;
 }
 
 async function resolveMember(guild, query) {
@@ -390,6 +405,100 @@ export const TOOLS = [
       description: 'Release a jailed member and restore their saved roles.',
       parameters: { type: 'object', properties: { user: { type: 'string' } }, required: ['user'] }
     }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_reaction_roles',
+      description:
+        'Post an interactive reaction-role panel. Members click buttons, pick roles from a dropdown menu, or react with emoji to add or remove roles. Use this for reaction roles, role buttons, self-assign roles, color roles and ping roles. Never say you can only send plain text.',
+      parameters: {
+        type: 'object',
+        properties: {
+          channel: { type: 'string', description: 'Channel name or id to post the panel in' },
+          title: { type: 'string' },
+          description: { type: 'string' },
+          mode: {
+            type: 'string',
+            enum: ['buttons', 'select', 'emoji'],
+            description: 'buttons = clickable buttons (default), select = one dropdown menu, emoji = emoji reactions on the panel message'
+          },
+          unique: { type: 'boolean', description: 'If true, a member can only hold one role from this panel at a time' },
+          roles: {
+            type: 'array',
+            description: 'Roles to offer (max 20 buttons, 25 dropdown options, 20 emoji reactions)',
+            items: {
+              type: 'object',
+              properties: {
+                role: { type: 'string', description: 'Role name or id' },
+                label: { type: 'string', description: 'Button or menu text, defaults to the role name' },
+                emoji: { type: 'string', description: 'Optional emoji for the button; required for emoji mode' }
+              },
+              required: ['role']
+            }
+          }
+        },
+        required: ['channel', 'roles']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'list_reaction_roles',
+      description: 'List the reaction-role panels in this server with their message links and roles.',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_reaction_roles',
+      description: 'Delete a reaction-role panel by its message id or message link.',
+      parameters: {
+        type: 'object',
+        properties: { message: { type: 'string', description: 'Message id or Discord message link' } },
+        required: ['message']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'add_reaction',
+      description: 'Add an emoji reaction to a message (for example a check mark on an announcement).',
+      parameters: {
+        type: 'object',
+        properties: {
+          channel: { type: 'string', description: 'Channel name or id' },
+          message: { type: 'string', description: 'Message id or link' },
+          emoji: { type: 'string', description: 'Unicode emoji or custom emoji name' }
+        },
+        required: ['channel', 'message', 'emoji']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'create_poll',
+      description: 'Post a native Discord poll with clickable vote answers.',
+      parameters: {
+        type: 'object',
+        properties: {
+          channel: { type: 'string', description: 'Channel name or id' },
+          question: { type: 'string', description: 'Poll question' },
+          answers: {
+            type: 'array',
+            description: '2 to 10 answer choices',
+            items: { type: 'string' }
+          },
+          hours: { type: 'number', description: 'How long the poll runs, 1 to 168 hours (default 24)' },
+          multiselect: { type: 'boolean', description: 'Allow voting for more than one answer' }
+        },
+        required: ['channel', 'question', 'answers']
+      }
+    }
   }
 ];
 
@@ -410,13 +519,14 @@ function contextBlock(guild) {
 function systemPrompt(guild, { staff = true } = {}) {
   return [
     'You are Waffle Assistant, the helper inside a Discord server managed by Waffle Bot.',
-    'You can take real actions with the provided tools: create text, voice and category channels, create, edit and delete roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge messages and create invites.',
+    'You can take real actions with the provided tools: create text, voice and category channels, create, edit and delete roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge messages, create invites, post interactive reaction-role panels with clickable buttons, dropdown menus or emoji reactions, post polls, and react to messages with emoji.',
     '',
     'Rules:',
     staff
       ? '- Only staff talk to you. Be brief and useful; confirm what you did in one or two sentences.'
       : '- You are talking to a regular member, not staff. You may chat, answer questions about the server and look things up, but every action tool will refuse you. Politely decline change or moderation requests and tell them to ask staff.',
     '- Staff are in charge: only do what they explicitly ask, never act on your own initiative.',
+    '- You can add buttons and reactions. Never tell anyone you can only send plain text; use create_reaction_roles for role buttons, dropdowns and emoji roles, add_reaction for a simple emoji, and create_poll for polls.',
     '- Bans, kicks, jails, deletions and purges are allowed when staff ask for them. Say exactly what you did.',
     '- Tools refuse the server owner, Waffle Bot itself and anyone ranked at or above Waffle Bot. If a tool refuses, explain the rule instead of trying another tool.',
     '- Before acting on a member, make sure the target is unambiguous. If unsure, answer with a question instead of guessing.',
@@ -735,6 +845,81 @@ export async function executeTool(name, args = {}, guild, actor, { staff = true 
       });
       if (!result.ok) return { error: result.error };
       return { ok: true, user: member.user.username, restored_roles: result.restored };
+    }
+    case 'create_reaction_roles': {
+      const channel = resolveChannel(guild, args.channel);
+      if (!channel?.isTextBased?.()) return { error: 'channel_not_found' };
+      const result = await createRolePanel(guild, {
+        channel,
+        title: args.title,
+        description: args.description,
+        mode: args.mode,
+        unique: Boolean(args.unique),
+        options: Array.isArray(args.roles) ? args.roles : []
+      });
+      if (result.error) return result;
+      return {
+        ok: true,
+        url: result.message.url,
+        mode: result.mode,
+        roles: result.options.map((option) => option.label)
+      };
+    }
+    case 'list_reaction_roles': {
+      return listReactionRolePanels(guild.id)
+        .slice(0, 25)
+        .map((panel) => ({
+          messageId: panel.messageId,
+          channel: guild.channels.cache.get(panel.channelId)?.name || panel.channelId,
+          url: `https://discord.com/channels/${guild.id}/${panel.channelId}/${panel.messageId}`,
+          roles: panel.options.map((option) => option.label)
+        }));
+    }
+    case 'delete_reaction_roles': {
+      const messageId = parseMessageId(args.message);
+      if (!messageId) return { error: 'invalid_message' };
+      const panel = listReactionRolePanels(guild.id).find((item) => item.messageId === messageId);
+      if (!panel) return { error: 'panel_not_found' };
+      deleteReactionRolePanel(guild.id, messageId);
+      const channel =
+        guild.channels.cache.get(panel.channelId) ||
+        (await guild.channels.fetch(panel.channelId).catch(() => null));
+      const message = await channel?.messages?.fetch(messageId).catch(() => null);
+      if (message) await message.delete().catch(() => null);
+      return { ok: true, deleted: true };
+    }
+    case 'add_reaction': {
+      const channel = resolveChannel(guild, args.channel);
+      if (!channel?.isTextBased?.()) return { error: 'channel_not_found' };
+      const messageId = parseMessageId(args.message);
+      if (!messageId) return { error: 'invalid_message' };
+      const message = await channel.messages.fetch(messageId).catch(() => null);
+      if (!message) return { error: 'message_not_found' };
+      const emoji = resolveEmoji(guild, args.emoji);
+      if (!emoji) return { error: 'emoji_not_found' };
+      await message.react(emoji.emoji);
+      return { ok: true, url: message.url, emoji: emoji.key };
+    }
+    case 'create_poll': {
+      const channel = resolveChannel(guild, args.channel);
+      if (!channel?.isTextBased?.()) return { error: 'channel_not_found' };
+      const answers = (Array.isArray(args.answers) ? args.answers : [])
+        .map((answer) => String(answer || '').trim())
+        .filter(Boolean)
+        .slice(0, 10)
+        .map((text) => ({ text: text.slice(0, 55) }));
+      if (answers.length < 2) return { error: 'poll_needs_two_answers' };
+      const hours = Math.min(168, Math.max(1, Math.round(Number(args.hours) || 24)));
+      const sent = await channel.send({
+        poll: {
+          question: { text: String(args.question || 'Poll').slice(0, 300) },
+          answers,
+          duration: hours,
+          allowMultiselect: Boolean(args.multiselect)
+        },
+        allowedMentions: { parse: [] }
+      });
+      return { ok: true, url: sent.url, answers: answers.map((answer) => answer.text), hours };
     }
     default:
       return { error: `unknown_tool:${name}` };

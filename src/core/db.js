@@ -204,6 +204,20 @@ export function initDb() {
       messages TEXT NOT NULL DEFAULT '[]',
       updated_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS reaction_roles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      channel_id TEXT NOT NULL,
+      message_id TEXT NOT NULL DEFAULT '',
+      role_id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      emoji TEXT NOT NULL DEFAULT '',
+      unique_group INTEGER NOT NULL DEFAULT 0,
+      mode TEXT NOT NULL DEFAULT 'buttons',
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_reaction_roles_message ON reaction_roles (guild_id, message_id);
+    CREATE INDEX IF NOT EXISTS idx_reaction_roles_guild ON reaction_roles (guild_id);
   `);
 
   const vouchColumns = db.prepare('PRAGMA table_info(vouches)').all().map((column) => column.name);
@@ -211,6 +225,10 @@ export function initDb() {
   if (!vouchColumns.includes('kind')) db.exec("ALTER TABLE vouches ADD COLUMN kind TEXT NOT NULL DEFAULT 'vouch'");
   if (!vouchColumns.includes('removed')) db.exec('ALTER TABLE vouches ADD COLUMN removed INTEGER NOT NULL DEFAULT 0');
   db.exec('UPDATE vouches SET target_id = user_id WHERE target_id IS NULL');
+  const reactionColumns = db.prepare('PRAGMA table_info(reaction_roles)').all().map((column) => column.name);
+  if (!reactionColumns.includes('mode')) {
+    db.exec("ALTER TABLE reaction_roles ADD COLUMN mode TEXT NOT NULL DEFAULT 'buttons'");
+  }
 
   return db;
 }
@@ -868,4 +886,54 @@ export function latestPromoCode(guildId, userId) {
   return getDb()
     .prepare('SELECT * FROM promo_codes WHERE guild_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1')
     .get(guildId, userId);
+}
+
+/* ---------------- Reaction roles ---------------- */
+
+export function addReactionRoleOption({ guildId, channelId, roleId, label, emoji = '', unique = false, mode = 'buttons' }) {
+  const result = getDb()
+    .prepare(
+      'INSERT INTO reaction_roles (guild_id, channel_id, message_id, role_id, label, emoji, unique_group, mode, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    )
+    .run(guildId, channelId, '', roleId, label, emoji, unique ? 1 : 0, mode, Date.now());
+  return Number(result.lastInsertRowid);
+}
+
+export function setReactionRoleMessage(id, messageId) {
+  return getDb().prepare('UPDATE reaction_roles SET message_id = ? WHERE id = ?').run(messageId, id).changes;
+}
+
+export function getReactionRoleOption(id) {
+  return getDb().prepare('SELECT * FROM reaction_roles WHERE id = ?').get(Number(id)) || null;
+}
+
+export function deleteReactionRoleOption(id) {
+  return Number(getDb().prepare('DELETE FROM reaction_roles WHERE id = ?').run(Number(id)).changes);
+}
+
+export function listReactionRoleOptionsByMessage(guildId, messageId) {
+  return getDb()
+    .prepare('SELECT * FROM reaction_roles WHERE guild_id = ? AND message_id = ? ORDER BY id')
+    .all(guildId, messageId);
+}
+
+export function listReactionRolePanels(guildId) {
+  const rows = getDb()
+    .prepare('SELECT * FROM reaction_roles WHERE guild_id = ? AND message_id != ? ORDER BY message_id, id')
+    .all(guildId, '');
+  const panels = new Map();
+  for (const row of rows) {
+    if (!panels.has(row.message_id)) {
+      panels.set(row.message_id, { messageId: row.message_id, channelId: row.channel_id, options: [] });
+    }
+    panels.get(row.message_id).options.push(row);
+  }
+  return [...panels.values()];
+}
+
+export function deleteReactionRolePanel(guildId, messageId) {
+  const result = getDb()
+    .prepare('DELETE FROM reaction_roles WHERE guild_id = ? AND message_id = ?')
+    .run(guildId, messageId);
+  return Number(result.changes);
 }

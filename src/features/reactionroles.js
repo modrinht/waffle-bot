@@ -10,8 +10,6 @@ import {
 import {
   addReactionRoleOption,
   deleteReactionRoleOption,
-  deleteReactionRolePanel,
-  getReactionRoleOption,
   listReactionRoleOptionsByMessage,
   listReactionRolePanels,
   setReactionRoleMessage
@@ -90,25 +88,36 @@ export function problemText(code) {
   }
 }
 
-async function setRoleState(guild, member, option, rows, want) {
-  const role = guild.roles.cache.get(option.role_id) || (await guild.roles.fetch(option.role_id).catch(() => null));
+async function setRoleState(guild, member, roleId, siblingRoleIds, unique, want) {
+  const role = guild.roles.cache.get(roleId) || (await guild.roles.fetch(roleId).catch(() => null));
   const problem = roleProblem(guild, role);
   if (problem) return { error: problem };
   const has = member.roles.cache.has(role.id);
   if (want === has) return { role, changed: false };
   if (want) {
     await member.roles.add(role, 'Waffle reaction roles');
-    if (option.unique_group) {
-      for (const other of rows) {
-        if (other.id === option.id || !member.roles.cache.has(other.role_id)) continue;
-        const otherRole = guild.roles.cache.get(other.role_id);
-        if (otherRole) await member.roles.remove(otherRole, 'Waffle reaction roles (one at a time)').catch(() => null);
+    if (unique) {
+      for (const siblingId of siblingRoleIds) {
+        if (siblingId === role.id || !member.roles.cache.has(siblingId)) continue;
+        const sibling = guild.roles.cache.get(siblingId);
+        if (sibling) await member.roles.remove(sibling, 'Waffle reaction roles (one at a time)').catch(() => null);
       }
     }
   } else {
     await member.roles.remove(role, 'Waffle reaction roles');
   }
   return { role, changed: true };
+}
+
+export function panelRoleIds(message) {
+  const ids = new Set();
+  for (const row of message?.components || []) {
+    for (const component of row.components || []) {
+      if (String(component.customId || '').startsWith('rr:t:')) ids.add(component.customId.split(':').at(-1));
+      for (const option of component.options || []) ids.add(String(option.value));
+    }
+  }
+  return [...ids];
 }
 
 export async function createRolePanel(guild, { channel, title, description = '', mode = 'buttons', unique = false, options = [] }) {
@@ -173,7 +182,7 @@ export async function createRolePanel(guild, { channel, title, description = '',
       for (let slot = index; slot < Math.min(index + 5, prepared.length); slot += 1) {
         const entry = prepared[slot];
         const button = new ButtonBuilder()
-          .setCustomId(`rr:t:${inserted[slot]}`)
+          .setCustomId(`rr:t:${unique ? 'u:' : ''}${entry.role.id}`)
           .setLabel(entry.label)
           .setStyle(ButtonStyle.Primary);
         if (entry.emoji) button.setEmoji(entry.emoji.emoji);
@@ -183,12 +192,12 @@ export async function createRolePanel(guild, { channel, title, description = '',
     }
   } else if (kind === 'select') {
     const menu = new StringSelectMenuBuilder()
-      .setCustomId(`rr:s:${inserted[0]}`)
+      .setCustomId(`rr:s${unique ? ':u' : ''}`)
       .setPlaceholder('Choose your roles')
       .setMinValues(0)
       .setMaxValues(unique ? 1 : Math.min(prepared.length, MAX_SELECT));
-    prepared.forEach((entry, index) => {
-      const choice = { label: entry.label, value: String(inserted[index]) };
+    prepared.forEach((entry) => {
+      const choice = { label: entry.label, value: entry.role.id };
       if (entry.emoji?.emoji) choice.emoji = entry.emoji.emoji;
       menu.addOptions(choice);
     });
@@ -224,14 +233,15 @@ export async function createRolePanel(guild, { channel, title, description = '',
 
 export async function handleButton(interaction) {
   if (!interaction.guild || !interaction.customId.startsWith('rr:t:')) return;
-  const option = getReactionRoleOption(interaction.customId.split(':')[2]);
-  if (!option || option.guild_id !== interaction.guildId) {
-    return interaction.reply({ content: 'That role button is no longer active.', flags: MessageFlags.Ephemeral });
+  const parts = interaction.customId.split(':');
+  const unique = parts[2] === 'u';
+  const roleId = parts.at(-1);
+  if (!interaction.guild.roles.cache.get(roleId)) {
+    return interaction.reply({ content: 'That role was deleted.', flags: MessageFlags.Ephemeral });
   }
-  const rows = listReactionRoleOptionsByMessage(interaction.guildId, option.message_id);
-  const member = interaction.member;
-  const has = member.roles.cache.has(option.role_id);
-  const result = await setRoleState(interaction.guild, member, option, rows, !has);
+  const siblingIds = panelRoleIds(interaction.message);
+  const has = interaction.member.roles.cache.has(roleId);
+  const result = await setRoleState(interaction.guild, interaction.member, roleId, siblingIds, unique, !has);
   if (result.error) {
     return interaction.reply({ content: problemText(result.error), flags: MessageFlags.Ephemeral });
   }
@@ -242,23 +252,21 @@ export async function handleButton(interaction) {
 }
 
 export async function handleSelect(interaction) {
-  if (!interaction.guild || !interaction.customId.startsWith('rr:s:')) return;
-  const anchor = getReactionRoleOption(interaction.customId.split(':')[2]);
-  if (!anchor || anchor.guild_id !== interaction.guildId) {
-    return interaction.reply({ content: 'That role menu is no longer active.', flags: MessageFlags.Ephemeral });
-  }
-  const rows = listReactionRoleOptionsByMessage(interaction.guildId, anchor.message_id);
-  const selected = new Set(interaction.values.map((value) => Number(value)));
+  if (!interaction.guild || !interaction.customId.startsWith('rr:s')) return;
+  const unique = interaction.customId === 'rr:s:u';
+  const selected = new Set(interaction.values);
+  const roleIds = panelRoleIds(interaction.message);
+  if (!roleIds.length) roleIds.push(...selected);
   const added = [];
   const removed = [];
   let problem = '';
-  for (const option of rows) {
-    const result = await setRoleState(interaction.guild, interaction.member, option, [], selected.has(option.id));
+  for (const roleId of roleIds) {
+    const result = await setRoleState(interaction.guild, interaction.member, roleId, roleIds, unique, selected.has(roleId));
     if (result.error) {
       problem = result.error;
       continue;
     }
-    if (result.changed) (selected.has(option.id) ? added : removed).push(result.role.name);
+    if (result.changed) (selected.has(roleId) ? added : removed).push(result.role.name);
   }
   if (problem && !added.length && !removed.length) {
     return interaction.reply({ content: problemText(problem), flags: MessageFlags.Ephemeral });
@@ -288,5 +296,12 @@ export async function handleReaction(reaction, user, added) {
   if (!option) return;
   const member = await guild.members.fetch(user.id).catch(() => null);
   if (!member) return;
-  await setRoleState(guild, member, option, rows, added).catch(() => null);
+  await setRoleState(
+    guild,
+    member,
+    option.role_id,
+    rows.map((row) => row.role_id),
+    Boolean(option.unique_group),
+    added
+  ).catch(() => null);
 }

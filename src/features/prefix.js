@@ -322,13 +322,21 @@ async function giveawayCommand(message, { text }, settings) {
   return notice(message, `${renderEmoji(message.guild, 'waffle_gift')} Giveaway started: ${sent.url}`, 10_000);
 }
 
-async function statsCommand(message, { text, prefix }) {
+async function statsCommand(message, { text, prefix }, settings) {
   const name = text.trim();
   if (!name) return notice(message, `Usage: \`${prefix}stats <ign>\``);
+  // The DonutStats channel keeps a single panel: clean up the lookup card so it does not pile up.
+  const soloChannel = settings?.donutstats?.channelId === message.channelId;
+  if (soloChannel) await message.delete().catch(() => null);
   await message.channel.sendTyping().catch(() => null);
   try {
     const player = await lookupPlayer(name);
-    return message.reply({ embeds: [donutStatsEmbed(player)] }).catch(() => null);
+    const sent = await message.reply({ embeds: [donutStatsEmbed(player)] }).catch(() => null);
+    if (sent && soloChannel) {
+      const timer = setTimeout(() => sent.delete().catch(() => null), 60_000);
+      timer.unref?.();
+    }
+    return sent;
   } catch (error) {
     const textOut =
       error.message === 'not_found'

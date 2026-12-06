@@ -1,4 +1,4 @@
-import { EmbedBuilder } from 'discord.js';
+import { EmbedBuilder, MessageFlags } from 'discord.js';
 import { getMeta, getSettings, setMeta } from '../core/db.js';
 import { hexToInt } from '../core/settings.js';
 
@@ -62,7 +62,7 @@ export function donutStatsEmbed(player) {
 
 export async function handleCommand(interaction) {
   const name = interaction.options.getString('player', true).trim();
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   try {
     const player = await fetchPlayer(name);
     return interaction.editReply({ embeds: [donutStatsEmbed(player)] });
@@ -75,22 +75,46 @@ export async function handleCommand(interaction) {
   }
 }
 
-export async function postDonutStatsPanel(client, guild, settings) {
-  const channelId = settings.donutstats?.channelId;
-  if (!channelId) throw new Error('Choose a DonutStats channel first.');
-  const channel = await guild.channels.fetch(channelId).catch(() => null);
-  if (!channel?.isTextBased()) throw new Error('The DonutStats channel was not found.');
-  const existingId = getMeta(panelKey(guild.id));
-  if (existingId) {
-    const existing = await channel.messages.fetch(existingId).catch(() => null);
-    if (existing) return existing;
-  }
-  const embed = new EmbedBuilder()
+function panelEmbed() {
+  return new EmbedBuilder()
     .setColor(hexToInt('#F5A623'))
     .setTitle('DonutSMP stats')
     .setDescription(
       'Use `/donutstats <player>` here to show a player card with their balance, playtime, kills and deaths.\n\nPowered by [donutstats.ink](https://donutstats.ink/player)'
     );
+}
+
+function isPanel(message, botId) {
+  return message.author?.id === botId && message.embeds?.some((embed) => embed.title === 'DonutSMP stats');
+}
+
+export async function postDonutStatsPanel(client, guild, settings) {
+  const channelId = settings.donutstats?.channelId;
+  if (!channelId) throw new Error('Choose a DonutStats channel first.');
+  const channel = await guild.channels.fetch(channelId).catch(() => null);
+  if (!channel?.isTextBased()) throw new Error('The DonutStats channel was not found.');
+  const botId = client?.user?.id || guild.members?.me?.id;
+  const embed = panelEmbed();
+
+  const existingId = getMeta(panelKey(guild.id));
+  if (existingId) {
+    const existing = await channel.messages.fetch(existingId).catch(() => null);
+    if (existing) return existing;
+  }
+
+  // Meta is wiped on every redeploy, so reuse the panel that is already in the channel
+  // instead of stacking a new copy on top of it.
+  const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+  const panels = recent ? [...recent.values()].filter((message) => isPanel(message, botId)) : [];
+  if (panels.length) {
+    panels.sort((a, b) => b.createdTimestamp - a.createdTimestamp);
+    const [keep, ...duplicates] = panels;
+    for (const duplicate of duplicates) await duplicate.delete().catch(() => null);
+    const refreshed = await keep.edit({ embeds: [embed] }).catch(() => keep);
+    setMeta(panelKey(guild.id), refreshed.id);
+    return refreshed;
+  }
+
   const message = await channel.send({ embeds: [embed] });
   setMeta(panelKey(guild.id), message.id);
   return message;

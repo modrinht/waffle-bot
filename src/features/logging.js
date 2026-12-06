@@ -249,16 +249,37 @@ export async function onMessageDelete(message) {
   if (!guild || !enabled(getSettings(guild.id), 'messages')) return;
   if (!message.author || message.author.bot) return;
   if (logChannelId(getSettings(guild.id)) === message.channelId) return;
+  const content = String(message.content || '').trim();
+  const attachments = [...(message.attachments?.values?.() || [])];
+  const fields = [
+    {
+      name: 'Message',
+      value: content ? content.slice(0, 1024) : '*No text (attachment, embed or sticker)*'
+    }
+  ];
+  if (attachments.length) {
+    fields.push({
+      name: `Attachments (${attachments.length})`,
+      value: attachments
+        .slice(0, 5)
+        .map((file) => `[${file.name}](<${file.url}>)`)
+        .join('\n')
+        .slice(0, 1024)
+    });
+  }
+  if (message.embeds?.length) {
+    fields.push({ name: 'Embeds', value: String(message.embeds.length), inline: true });
+  }
   await logEvent(guild, {
     kind: 'message-delete',
     title: '🧹 Message deleted',
     description: `<@${message.author.id}> in <#${message.channelId}>`,
     color: LOG_COLORS.red,
     targetId: message.author.id,
-    fields: [
-      { name: 'Attachments', value: String(message.attachments?.size || 0), inline: true },
-      { name: 'Embeds', value: String(message.embeds?.length || 0), inline: true }
-    ]
+    summary: `Deleted in ${message.channel?.name ? `#${message.channel.name}` : 'a channel'}: ${
+      content ? content.slice(0, 200) : '(no text)'
+    }`,
+    fields
   });
 }
 

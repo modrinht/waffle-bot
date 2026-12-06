@@ -1254,13 +1254,13 @@ function logsView() {
   <div class="cols">
     <div>
       <div class="card">
-        <div class="card-head"><h3>Logging</h3><span class="hint">Message contents are never stored</span></div>
+        <div class="card-head"><h3>Logging</h3><span class="hint">Deleted messages are logged with their text</span></div>
         ${switchRow('Enable logging', 'Record server events in the log channel and here.', 'logging.enabled')}
         <div class="field" style="margin-top:12px"><label>Log channel</label>${channelSelect('logging.channelId', l.channelId, { noneLabel: 'Use server log channel' })}</div>
         <div class="grid-2">
           ${checkRow('Channels', 'Created, deleted, renamed, slowmode and category changes.', 'logging.channels')}
           ${checkRow('Members', 'Joins, leaves, kicks, nicknames, usernames, profile pictures, roles and timeouts.', 'logging.members')}
-          ${checkRow('Messages', 'Deleted and edited messages. The words are never logged.', 'logging.messages')}
+          ${checkRow('Messages', 'Deleted messages show their text and attachments; edits show the channel and author.', 'logging.messages')}
           ${checkRow('Roles', 'Created, deleted and updated roles.', 'logging.roles')}
           ${checkRow('Moderation', 'Bans, mutes, warnings and filter actions.', 'logging.moderation')}
           ${checkRow('Commands', 'Every slash command used.', 'logging.commands')}

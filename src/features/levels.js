@@ -1,24 +1,25 @@
+import { ChannelType } from 'discord.js';
 import { addLevelXp, getLevelRow, getSettings } from '../core/db.js';
 import { hexToInt } from '../core/settings.js';
 
 export const LEVEL_TIERS = [
-  { level: 1, name: '🌱 Level 1 | Rookie', color: '#57F287' },
-  { level: 5, name: '🍯 Level 5 | Beginner', color: '#1ABC9C' },
-  { level: 10, name: '🍦 Level 10 | Grinder', color: '#E67E22' },
-  { level: 15, name: '⚔️ Level 15 | Warrior', color: '#ED4245' },
-  { level: 20, name: '🔥 Level 20 | Rising Star', color: '#E67E22' },
-  { level: 25, name: '💰 Level 25 | Money Maker', color: '#992D22' },
-  { level: 30, name: '💎 Level 30 | Elite', color: '#EB459E' },
-  { level: 35, name: '⚡ Level 35 | Veteran', color: '#9B59B6' },
-  { level: 40, name: '🌞 Level 40 | Legend', color: '#57F287' },
-  { level: 50, name: '🏆 Level 50 | Champion', color: '#EB459E' },
-  { level: 100, name: '🪃 Level 100 | Immortal', color: '#F5A623' },
-  { level: 125, name: '🪽 Level 125 | Divine', color: '#FEE75C' }
+  { level: 1, name: '🌱 Level 1 | Rookie', label: '🌱 Rookie', color: '#57F287' },
+  { level: 5, name: '🍯 Level 5 | Beginner', label: '🍯 Beginner', color: '#1ABC9C' },
+  { level: 10, name: '🍦 Level 10 | Grinder', label: '🍦 Grinder', color: '#E67E22' },
+  { level: 15, name: '⚔️ Level 15 | Warrior', label: '⚔️ Warrior', color: '#ED4245' },
+  { level: 20, name: '🔥 Level 20 | Rising Star', label: '🔥 Rising Star', color: '#E67E22' },
+  { level: 25, name: '💰 Level 25 | Money Maker', label: '💰 Money Maker', color: '#992D22' },
+  { level: 30, name: '💎 Level 30 | Elite', label: '💎 Elite', color: '#EB459E' },
+  { level: 35, name: '⚡ Level 35 | Veteran', label: '⚡ Veteran', color: '#9B59B6' },
+  { level: 40, name: '🌞 Level 40 | Legend', label: '🌞 Legend', color: '#57F287' },
+  { level: 50, name: '🏆 Level 50 | Champion', label: '🏆 Champion', color: '#EB459E' },
+  { level: 100, name: '🪃 Level 100 | Immortal', label: '🪃 Immortal', color: '#F5A623' },
+  { level: 125, name: '🪽 Level 125 | Divine', label: '🪽 Divine', color: '#FEE75C' }
 ];
 
 export function xpForLevel(level) {
   const n = Math.max(1, Math.floor(Number(level) || 1));
-  return 10 * (n - 1) * (n + 4);
+  return 25 * (n - 1) * (n + 2);
 }
 
 export function levelForXp(xp) {
@@ -72,10 +73,18 @@ function announceChannel(guild, settings) {
     const channel = guild.channels.cache.get(id);
     if (channel?.isTextBased?.()) return channel;
   }
-  return guild.systemChannel || null;
+  const named = [...guild.channels.cache.values()].find(
+    (channel) => channel.type === ChannelType.GuildText && channel.name.toLowerCase().includes('level')
+  );
+  return named || guild.systemChannel || null;
 }
 
-export async function applyLevelUp(guild, member, level, settings) {
+export function rankUpMessage(memberId, level, fromLevel, tier) {
+  const moved = fromLevel && level - fromLevel > 1 ? `**Levels ${fromLevel} → ${level}**` : `**Level ${level}**`;
+  return `<@${memberId}> reached ${moved}! ${tier.label}`;
+}
+
+export async function applyLevelUp(guild, member, level, settings, fromLevel = level - 1) {
   const roles = await ensureLevelRoles(guild);
   const tier = tierForLevel(level);
   const next = roles.get(tier.level);
@@ -89,7 +98,7 @@ export async function applyLevelUp(guild, member, level, settings) {
     const channel = announceChannel(guild, settings);
     if (channel) {
       await channel
-        .send({ content: `<@${member.id}> reached **${tier.name}**!`, allowedMentions: { users: [member.id] } })
+        .send({ content: rankUpMessage(member.id, level, fromLevel, tier), allowedMentions: { users: [member.id] } })
         .catch(() => null);
     }
   }
@@ -100,7 +109,7 @@ async function grantXp(guild, member, { xp = 0, messages = 0, voiceSeconds = 0 }
   const oldLevel = levelForXp(Number(before?.xp || 0));
   const row = addLevelXp({ guildId: guild.id, userId: member.id, xp, messages, voiceSeconds });
   const newLevel = levelForXp(Number(row?.xp || 0));
-  if (newLevel > oldLevel) await applyLevelUp(guild, member, newLevel, settings);
+  if (newLevel > oldLevel) await applyLevelUp(guild, member, newLevel, settings, oldLevel);
   return row;
 }
 
@@ -169,6 +178,7 @@ export function levelSummary(row) {
     xp,
     level,
     tier: tier.name,
+    tierLabel: tier.label,
     tierLevel: tier.level,
     messages: Number(row?.messages || 0),
     voiceSeconds: Number(row?.voice_seconds || 0),

@@ -1428,7 +1428,7 @@ function levelsView() {
   ).join('');
   return `${head(
     'Levels',
-    'Messages, voice time and commands give XP. Members climb 12 tiers and get the role automatically.',
+    'Messages, voice time and commands give XP. Members climb one level at a time and earn tier roles automatically.',
     saveButton('levels')
   )}
   ${demoBanner()}
@@ -1443,20 +1443,21 @@ function levelsView() {
           ${inputField('XP per voice minute', 'levels.xpVoiceMinute', { type: 'number' })}
           ${inputField('XP per command', 'levels.xpCommand', { type: 'number' })}
         </div>
-        ${switchRow('Announce level ups', 'Posts “reached tier” in the channel below.', 'levels.announce')}
-        <div class="field" style="margin-top:12px"><label>Announcement channel</label>${channelSelect('levels.announceChannelId', l.announceChannelId, { noneLabel: 'System channel' })}</div>
+        ${switchRow('Announce level ups', 'Posts every rank up (Level 5 → 6 → 7) in the channel below.', 'levels.announce')}
+        <div class="field" style="margin-top:12px"><label>Rank-up channel</label>${channelSelect('levels.announceChannelId', l.announceChannelId, { noneLabel: 'Find a #level channel' })}</div>
+        <span class="help">Rank ups never post in the chat channel where the member is talking. If nothing is picked, the bot uses the channel named like <code>#level</code>.</span>
         <div class="foot-actions">${saveButton('levels')}</div>
       </div>
       <div class="card">
         <div class="card-head"><h3>Tiers</h3><span class="hint">Auto-created roles</span></div>
         <div class="tier-grid">${tiers}</div>
-        <span class="help">Roles are created on the first level up with these exact names. Members only keep their highest tier.</span>
+        <span class="help">Every level needs more XP than the last, so ranking up gets harder as you climb. Roles are created on the first level up with these exact names; members only keep their highest tier.</span>
       </div>
     </div>
     <div>
       <div class="card">
         <div class="card-head"><h3>Top members</h3><span class="hint">${rows.length} tracked</span></div>
-        <div class="lb">${leaderRows(rows, (row) => `Lv ${row.level} · ${esc(row.tier)}`, 'No XP yet. Send a few messages.')}</div>
+        <div class="lb">${leaderRows(rows, (row) => `Lv ${row.level} · ${esc(row.tierLabel || row.tier)}`, 'No XP yet. Send a few messages.')}</div>
       </div>
     </div>
   </div>`;

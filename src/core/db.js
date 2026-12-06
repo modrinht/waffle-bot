@@ -185,6 +185,20 @@ export function initDb() {
       used_channel TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_promo_user ON promo_codes (guild_id, user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS punishments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      role_ids TEXT NOT NULL DEFAULT '[]',
+      moderator_id TEXT,
+      reason TEXT NOT NULL DEFAULT '',
+      channel_id TEXT,
+      started_at INTEGER NOT NULL,
+      ends_at INTEGER,
+      active INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE INDEX IF NOT EXISTS idx_punishments_active ON punishments (guild_id, active, ends_at);
   `);
 
   const vouchColumns = db.prepare('PRAGMA table_info(vouches)').all().map((column) => column.name);
@@ -600,6 +614,74 @@ export function listWarnings(guildId, userId, limit = 50) {
 
 export function clearWarnings(guildId, userId) {
   return getDb().prepare('DELETE FROM warnings WHERE guild_id = ? AND user_id = ?').run(guildId, userId).changes;
+}
+
+/* ---------------- Punishments (jail / mute roles) ---------------- */
+
+function punishmentRoleIds(value) {
+  try {
+    const list = JSON.parse(value || '[]');
+    return Array.isArray(list) ? list.filter((id) => typeof id === 'string' && /^\d{16,22}$/.test(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addPunishment({
+  guildId,
+  userId,
+  kind,
+  roleIds = [],
+  moderatorId = null,
+  reason = '',
+  channelId = null,
+  endsAt = null
+}) {
+  const result = getDb()
+    .prepare(
+      'INSERT INTO punishments (guild_id, user_id, kind, role_ids, moderator_id, reason, channel_id, started_at, ends_at, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
+    )
+    .run(
+      guildId,
+      userId,
+      kind,
+      JSON.stringify(roleIds),
+      moderatorId,
+      String(reason || '').slice(0, 500),
+      channelId,
+      Date.now(),
+      endsAt
+    );
+  return Number(result.lastInsertRowid);
+}
+
+export function getActivePunishment(guildId, userId, kind) {
+  const row = getDb()
+    .prepare(
+      'SELECT * FROM punishments WHERE guild_id = ? AND user_id = ? AND kind = ? AND active = 1 ORDER BY id DESC LIMIT 1'
+    )
+    .get(guildId, userId, kind);
+  return row ? { ...row, role_ids: punishmentRoleIds(row.role_ids) } : null;
+}
+
+export function listActivePunishments(guildId, kind = null) {
+  const rows = kind
+    ? getDb()
+        .prepare('SELECT * FROM punishments WHERE guild_id = ? AND kind = ? AND active = 1 ORDER BY id DESC')
+        .all(guildId, kind)
+    : getDb().prepare('SELECT * FROM punishments WHERE guild_id = ? AND active = 1 ORDER BY id DESC').all(guildId);
+  return rows.map((row) => ({ ...row, role_ids: punishmentRoleIds(row.role_ids) }));
+}
+
+export function listDuePunishments(now = Date.now()) {
+  return getDb()
+    .prepare('SELECT * FROM punishments WHERE active = 1 AND ends_at IS NOT NULL AND ends_at <= ? ORDER BY ends_at')
+    .all(now)
+    .map((row) => ({ ...row, role_ids: punishmentRoleIds(row.role_ids) }));
+}
+
+export function endPunishment(id) {
+  return getDb().prepare('UPDATE punishments SET active = 0 WHERE id = ?').run(id).changes;
 }
 
 export function addAudit({ guildId, kind, actorId = null, targetId = null, summary = '' }) {

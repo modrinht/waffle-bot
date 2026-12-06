@@ -21,6 +21,7 @@ import { routeComponent, handleMessage, handleMemberAdd, memberRole } from './fe
 import { ensureFeatureChannels } from './features/channels.js';
 import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
+import { startJailScheduler } from './features/jail.js';
 import * as levels from './features/levels.js';
 import { restoreStickies } from './features/sticky.js';
 import * as logging from './features/logging.js';
@@ -160,6 +161,7 @@ export async function startBot() {
       }
       startGiveawayScheduler(client);
       startPointsScheduler(client);
+      startJailScheduler(client);
       await restoreStickies(client);
       console.log('[bot] ready');
     });

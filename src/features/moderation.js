@@ -1,6 +1,7 @@
 import { EmbedBuilder, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import { addWarning, getSettings, listWarnings, warningCount } from '../core/db.js';
 import { logEvent, LOG_COLORS } from './logging.js';
+import { muteMember } from './jail.js';
 
 export const prefixes = [];
 
@@ -153,6 +154,15 @@ async function handleSwear(message, member, settings, hit) {
       .catch(() => false);
     color = LOG_COLORS.red;
     outcome = muted ? `You are muted for **${durationLabel(escalation.minutes)}**.` : '';
+    if (muted) {
+      await muteMember({
+        guild: message.guild,
+        member,
+        durationMs: escalation.minutes * 60_000,
+        reason: `${count} warnings (blocked words)`,
+        moderator: null
+      }).catch(() => null);
+    }
   }
 
   await notice(
@@ -192,6 +202,15 @@ async function handleSpam(message, member, settings, reason) {
       .timeout(moderation.spamMuteMinutes * 60_000, `Waffle Bot: spam (${sourceCount} spam warnings)`)
       .then(() => true)
       .catch(() => false);
+    if (muted) {
+      await muteMember({
+        guild: message.guild,
+        member,
+        durationMs: moderation.spamMuteMinutes * 60_000,
+        reason: `Spam (${sourceCount} spam warnings)`,
+        moderator: null
+      }).catch(() => null);
+    }
   }
 
   await notice(

@@ -12,6 +12,7 @@ import * as memberRole from './member-role.js';
 import * as levels from './levels.js';
 import * as points from './points.js';
 import * as ai from './ai.js';
+import * as jail from './jail.js';
 import * as prefix from './prefix.js';
 
 const features = [tickets, giveaways, vouches, suggestions, notifier, points];
@@ -40,7 +41,7 @@ export async function handleMessage(message) {
 }
 
 export async function handleMemberAdd(member) {
-  await Promise.allSettled([welcome.sendWelcome(member), memberRole.applyMemberRole(member)]);
+  await Promise.allSettled([welcome.sendWelcome(member), memberRole.applyMemberRole(member), jail.reapplyPunishment(member)]);
 }
 
-export { sticky, honeypot, welcome, donutstats, moderation, memberRole, levels, points, ai, prefix };
+export { sticky, honeypot, welcome, donutstats, moderation, memberRole, levels, points, ai, jail, prefix };

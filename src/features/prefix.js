@@ -34,6 +34,7 @@ import { repostSticky } from './sticky.js';
 import { grantCommandXp, levelSummary } from './levels.js';
 import { demoteMember, promoteMember, weekKey } from './points.js';
 import { aiReady, runAssistant } from './ai.js';
+import { jailMember, muteMember, releaseJail } from './jail.js';
 
 export const COMMANDS = [
   { key: 'stick', names: ['stick', 'sticky', 'pin'], usage: 'stick <text>', help: 'Sets the sticky note in this channel.' },
@@ -46,7 +47,9 @@ export const COMMANDS = [
   { key: 'prefix', names: ['prefix'], usage: 'prefix', help: 'Shows the current prefix.' },
   { key: 'waffle', names: ['waffle', 'dashboard'], usage: 'waffle', help: 'Links the dashboard and support server.' },
   { key: 'help', names: ['help', 'commands'], usage: 'help', help: 'Lists every prefix command.' },
-  { key: 'mute', names: ['mute', 'timeout'], usage: 'mute @user [10m] <reason>', help: 'Times a member out. Accepts `67s`, `10m`, `2h`, `1d`.' },
+  { key: 'mute', names: ['mute', 'timeout'], usage: 'mute @user [10m] <reason>', help: 'Times a member out and gives them the Muted role. Accepts `67s`, `10m`, `2h`, `1d`.' },
+  { key: 'jail', names: ['jail'], usage: 'jail <time> @user <reason>', help: 'Jails a member: strips their roles and gives them only the jail channel. Time comes first, like `2h`.' },
+  { key: 'unjail', names: ['unjail', 'release'], usage: 'unjail @user', help: 'Releases a jailed member and restores their old roles.' },
   { key: 'strike', names: ['strike'], usage: 'strike @user <reason>', help: 'Adds a strike (warning) with a required reason.' },
   { key: 'ban', names: ['ban'], usage: 'ban <user|id> [reason]', help: 'Bans a member or user ID.' },
   { key: 'unban', names: ['unban'], usage: 'unban <id> [reason]', help: 'Removes a ban by user ID.' },
@@ -359,11 +362,67 @@ async function muteCommand(message, { args, prefix }, settings) {
   } catch (error) {
     return notice(message, `I could not mute **${user.username}**: ${error.message}`);
   }
+  let roleNote = '';
+  try {
+    await muteMember({ guild: message.guild, member, durationMs, reason, moderator: message.member });
+    roleNote = ' Muted role applied.';
+  } catch (error) {
+    roleNote = ` The timeout worked, but the Muted role did not: ${error.message}`;
+  }
   await notice(
     message,
-    `🔇 **${user.username}** is muted for **${timeoutLabel(durationMs)}**.\nReason: ${reason}`,
+    `🔇 **${user.username}** is muted for **${timeoutLabel(durationMs)}**.\nReason: ${reason}${roleNote}`,
     9000
   );
+}
+
+async function jailCommand(message, { args, prefix }, settings) {
+  if (!isStaff(message, settings)) return notice(message, 'You need a staff role to jail members.');
+  const durationMs = parseTimeout(args[0]);
+  if (!durationMs) {
+    return notice(
+      message,
+      `Usage: \`${prefix}jail <time> @user <reason>\` — time comes first.\nExample: \`${prefix}jail 2h @user spamming tickets\``
+    );
+  }
+  if (durationMs < 60_000) return notice(message, 'Jail time must be at least 1 minute.');
+  if (durationMs > 90 * 86_400_000) return notice(message, 'Jail time cannot be longer than 90 days.');
+  const { user, member } = await resolveMember(message.guild, args[1]);
+  if (!user) return notice(message, `Usage: \`${prefix}jail ${args[0]} @user <reason>\``);
+  if (!member) return notice(message, `**${user.username}** is not in this server.`);
+  if (user.id === message.author.id) return notice(message, 'You cannot jail yourself.');
+  const reason = args.slice(2).join(' ').trim();
+  if (reason.length < 2) {
+    return notice(message, `A reason is required: \`${prefix}jail ${args[0]} @user reason\``);
+  }
+  try {
+    const result = await jailMember({
+      guild: message.guild,
+      member,
+      durationMs,
+      reason,
+      moderator: message.member
+    });
+    await notice(
+      message,
+      `🔒 **${user.username}** is jailed in <#${result.channel.id}> for **${timeoutLabel(durationMs)}**.\nReason: ${reason}\n-# Release early with \`${prefix}unjail @user\`.`,
+      10_000
+    );
+  } catch (error) {
+    return notice(message, `I could not jail **${user.username}**: ${error.message}`);
+  }
+}
+
+async function unjailCommand(message, { args, prefix }, settings) {
+  if (!isStaff(message, settings)) return notice(message, 'You need a staff role to release jailed members.');
+  const { user } = await resolveMember(message.guild, args[0]);
+  if (!user) return notice(message, `Usage: \`${prefix}unjail @user\``);
+  const result = await releaseJail(message.guild, user.id, { moderator: message.member });
+  if (!result.ok) return notice(message, `I could not release **${user.username}**: ${result.error}`);
+  const note = result.lostRoles
+    ? ' No saved roles were found, so only the Jail role was removed.'
+    : ` Restored **${result.restored}** role${result.restored === 1 ? '' : 's'}.`;
+  return notice(message, `🔓 **${user.username}** was released from jail.${note}`, 10_000);
 }
 
 async function strikeCommand(message, { args, prefix }, settings) {
@@ -611,6 +670,8 @@ const HANDLERS = {
   waffle: waffleCommand,
   help: helpCommand,
   mute: muteCommand,
+  jail: jailCommand,
+  unjail: unjailCommand,
   strike: strikeCommand,
   ban: banCommand,
   unban: unbanCommand,

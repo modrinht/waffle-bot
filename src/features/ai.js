@@ -427,7 +427,7 @@ export async function runAssistant({ guild, actor, prompt, historyKey = '' }) {
         tool_choice: 'auto',
         temperature: 0.4
       }),
-      signal: AbortSignal.timeout(45_000)
+      signal: AbortSignal.timeout(90_000)
     });
     if (!response.ok) {
       const text = await response.text().catch(() => '');

@@ -19,6 +19,7 @@ import { ensureWaffleAdminRole, uploadWaffleEmojis } from './core/assets.js';
 import { commands, commandMap } from './commands/index.js';
 import { routeComponent, handleMessage, handleMemberAdd, memberRole, reactionroles } from './features/index.js';
 import { ensureFeatureChannels } from './features/channels.js';
+import { tidyDonutStatsChannel } from './features/donutstats.js';
 import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
 import { startJailScheduler } from './features/jail.js';
@@ -88,6 +89,12 @@ async function setupGuild(guild) {
     if (channels.error) console.warn(`[setup] channels in ${guild.name}: ${channels.error}`);
   } catch (error) {
     console.warn(`[setup] channels in ${guild.name}: ${error.message}`);
+  }
+  try {
+    const donut = await tidyDonutStatsChannel(guild.client, guild, getSettings(guild.id));
+    if (donut.panelId) console.log(`[setup] donutstats panel kept in ${guild.name}`);
+  } catch (error) {
+    console.warn(`[setup] donutstats in ${guild.name}: ${error.message}`);
   }
 }
 

@@ -88,6 +88,37 @@ function isPanel(message, botId) {
   return message.author?.id === botId && message.embeds?.some((embed) => embed.title === 'DonutSMP stats');
 }
 
+function isPlayerCard(message) {
+  return message.embeds?.some((embed) => /donutstats\.ink/.test(embed.footer?.text || ''));
+}
+
+async function sweepChannel(channel, botId) {
+  const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+  if (!recent) return { panels: [] };
+  const messages = [...recent.values()];
+  const panels = messages
+    .filter((message) => isPanel(message, botId))
+    .sort((a, b) => b.createdTimestamp - a.createdTimestamp);
+  const cards = messages.filter(
+    (message) => message.author?.id === botId && !isPanel(message, botId) && isPlayerCard(message)
+  );
+  for (const message of [...panels.slice(1), ...cards]) await message.delete().catch(() => null);
+  return { panels: panels.slice(0, 1) };
+}
+
+export function findDonutChannel(guild, settings) {
+  const id = settings?.donutstats?.channelId;
+  if (id) {
+    const cached = guild.channels.cache.get(id);
+    if (cached) return cached;
+  }
+  return (
+    [...guild.channels.cache.values()].find(
+      (channel) => channel.isTextBased?.() && !channel.isThread?.() && /donut\s*stats/i.test(channel.name || '')
+    ) || null
+  );
+}
+
 export async function postDonutStatsPanel(client, guild, settings) {
   const channelId = settings.donutstats?.channelId;
   if (!channelId) throw new Error('Choose a DonutStats channel first.');
@@ -104,12 +135,9 @@ export async function postDonutStatsPanel(client, guild, settings) {
 
   // Meta is wiped on every redeploy, so reuse the panel that is already in the channel
   // instead of stacking a new copy on top of it.
-  const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-  const panels = recent ? [...recent.values()].filter((message) => isPanel(message, botId)) : [];
+  const { panels } = await sweepChannel(channel, botId);
   if (panels.length) {
-    panels.sort((a, b) => b.createdTimestamp - a.createdTimestamp);
-    const [keep, ...duplicates] = panels;
-    for (const duplicate of duplicates) await duplicate.delete().catch(() => null);
+    const keep = panels[0];
     const refreshed = await keep.edit({ embeds: [embed] }).catch(() => keep);
     setMeta(panelKey(guild.id), refreshed.id);
     return refreshed;
@@ -118,6 +146,20 @@ export async function postDonutStatsPanel(client, guild, settings) {
   const message = await channel.send({ embeds: [embed] });
   setMeta(panelKey(guild.id), message.id);
   return message;
+}
+
+// Runs on every boot: clears old duplicate panels and stale player cards so the
+// DonutStats channel only ever holds the one panel message.
+export async function tidyDonutStatsChannel(client, guild, settings) {
+  const channel = findDonutChannel(guild, settings);
+  if (!channel?.isTextBased?.()) return { tidied: false };
+  const botId = client?.user?.id || guild.members?.me?.id;
+  const { panels } = await sweepChannel(channel, botId);
+  if (!panels.length) return { tidied: true, panelId: null };
+  const keep = panels[0];
+  const refreshed = await keep.edit({ embeds: [panelEmbed()] }).catch(() => keep);
+  setMeta(panelKey(guild.id), refreshed.id);
+  return { tidied: true, panelId: refreshed.id };
 }
 
 export async function handleMessage(message) {

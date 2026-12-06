@@ -48,24 +48,77 @@ export function nextPunishment(count, escalation) {
   return 'Permanent ban';
 }
 
+const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g;
+const COMBINING = /\p{M}/gu;
+
+// Look-alike characters people swap in to dodge plain-text filters.
+const HOMOGLYPHS = {
+  а: 'a', в: 'b', г: 'r', д: 'd', е: 'e', ё: 'e', з: 'z', и: 'n', і: 'i', ї: 'i', ј: 'j',
+  к: 'k', м: 'm', н: 'h', о: 'o', п: 'n', р: 'p', с: 'c', т: 't', у: 'y', х: 'x', ѕ: 's',
+  ғ: 'f', ӏ: 'l', ԁ: 'd', һ: 'h', ү: 'y', ց: 'g', օ: 'o', ս: 'u', ա: 'w', ր: 'n', ք: 'p',
+  α: 'a', β: 'b', γ: 'y', δ: 'd', ε: 'e', ζ: 'z', η: 'n', θ: 'o', ι: 'i', κ: 'k', λ: 'l',
+  μ: 'u', ν: 'v', ξ: 'x', ο: 'o', π: 'n', ρ: 'p', σ: 's', ς: 's', τ: 't', υ: 'u', φ: 'f',
+  χ: 'x', ψ: 'y', ω: 'w'
+};
+
+const LEET = {
+  0: 'o', 1: 'i', 2: 'z', 3: 'e', 4: 'a', 5: 's', 6: 'g', 7: 't', 8: 'b', 9: 'g',
+  '@': 'a', $: 's', '!': 'i', '|': 'i', '€': 'e', '£': 'e'
+};
+
+const SUFFIXES = ['iest', 'ier', 'ers', 'ing', 'est', 'er', 'es', 'ed', 'ly', 'in', 's', 'y', 'z'];
+const patternCache = new Map();
+const MAX_PATTERN_CACHE = 500;
+
+// Lowercases, folds accents and look-alikes to plain a-z, and turns every
+// other character (dots, dashes, asterisks, spaces) into a single separator so
+// "f.u.c.k", "f u c k" and "F*CK" all collapse to the same letters.
 function normalize(text) {
-  return String(text || '')
+  const raw = String(text ?? '')
+    .normalize('NFKD')
     .toLowerCase()
-    .replace(/[0]/g, 'o')
-    .replace(/[1!|]/g, 'i')
-    .replace(/3/g, 'e')
-    .replace(/4/g, 'a')
-    .replace(/5/g, 's')
-    .replace(/7/g, 't')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(COMBINING, '')
+    .replace(ZERO_WIDTH, '');
+  let out = '';
+  for (const char of raw) {
+    const mapped = HOMOGLYPHS[char] ?? LEET[char];
+    if (mapped) {
+      out += mapped;
+    } else if (char >= 'a' && char <= 'z') {
+      out += char;
+    } else {
+      out += ' ';
+    }
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+// Builds a matcher that tolerates the usual evasions: letters split by
+// separators, stretched letters ("fuuuck"), dropped vowels on longer words
+// ("fck", "btch") and common word endings ("-ing", "-ers").
+function patternFor(entry) {
+  const cached = patternCache.get(entry);
+  if (cached) return cached;
+  const letters = entry.replace(/\s+/g, '');
+  if (letters.length < 2) return null;
+  const allowDrops = letters.length >= 4;
+  let body = '';
+  for (let index = 0; index < letters.length; index += 1) {
+    if (index > 0) body += '\\s*';
+    const letter = letters[index];
+    const vowel = 'aeiou'.includes(letter);
+    body += vowel && allowDrops ? `(?:${letter}+)?` : `${letter}+`;
+  }
+  const suffix = letters.length >= 3 ? `(?:${SUFFIXES.join('|')})?` : '';
+  const pattern = new RegExp(`(?<![a-z])${body}${suffix}(?![a-z])`);
+  if (patternCache.size >= MAX_PATTERN_CACHE) patternCache.clear();
+  patternCache.set(entry, pattern);
+  return pattern;
 }
 
 export function findFilteredWord(text, moderation) {
-  const normalized = ` ${normalize(text)} `;
-  if (normalized.trim().length === 0) return null;
-  const tokens = new Set(normalized.trim().split(' '));
+  const normalized = normalize(text);
+  if (normalized.length < 2) return null;
   const lists = [];
   if (moderation.filterSwears) lists.push({ kind: 'swear', words: moderation.swearWords || [] });
   if (moderation.filterSlurs) lists.push({ kind: 'slur', words: moderation.slurs || [] });
@@ -73,11 +126,8 @@ export function findFilteredWord(text, moderation) {
     for (const raw of list.words) {
       const entry = normalize(raw);
       if (!entry) continue;
-      if (entry.includes(' ')) {
-        if (normalized.includes(` ${entry} `)) return { word: raw, kind: list.kind };
-      } else if (tokens.has(entry)) {
-        return { word: raw, kind: list.kind };
-      }
+      const pattern = patternFor(entry);
+      if (pattern?.test(normalized)) return { word: raw, kind: list.kind };
     }
   }
   return null;

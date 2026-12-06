@@ -1,6 +1,6 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { env } from '../core/env.js';
-import { getSettings } from '../core/db.js';
+import { clearAiHistory, getSettings, loadAiHistory, saveAiHistory } from '../core/db.js';
 import { jailMember, releaseJail } from './jail.js';
 
 const P = PermissionFlagsBits;
@@ -17,16 +17,23 @@ function clamp(text, max = 1800) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
+function historyFor(key) {
+  if (!histories.has(key)) histories.set(key, loadAiHistory(key));
+  return histories.get(key);
+}
+
 function pushHistory(key, role, content) {
-  const list = histories.get(key) || [];
+  const list = historyFor(key);
   list.push({ role, content });
   while (list.length > MAX_HISTORY * 2) list.shift();
-  histories.set(key, list);
+  saveAiHistory(key, list);
   if (histories.size > 500) histories.clear();
 }
 
 export function clearHistory(key) {
-  if (key) histories.delete(key);
+  if (!key) return 0;
+  histories.delete(key);
+  return clearAiHistory(key);
 }
 
 function memberQuery(guild, query) {
@@ -121,11 +128,12 @@ export const TOOLS = [
     type: 'function',
     function: {
       name: 'create_channel',
-      description: 'Create a new text channel. Optionally inside a category by name.',
+      description: 'Create a text, voice or category channel. Channels can go inside a category by name.',
       parameters: {
         type: 'object',
         properties: {
           name: { type: 'string' },
+          type: { type: 'string', enum: ['text', 'voice', 'category'], description: 'Defaults to text.' },
           category: { type: 'string', description: 'Category name, optional' }
         },
         required: ['name']
@@ -144,6 +152,25 @@ export const TOOLS = [
           color: { type: 'string', description: 'Hex color like #F5A623, optional' }
         },
         required: ['name']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'edit_role',
+      description: 'Change a role name, color, hoist (shown separately) or mentionable flag.',
+      parameters: {
+        type: 'object',
+        properties: {
+          role: { type: 'string' },
+          name: { type: 'string' },
+          color: { type: 'string', description: 'Hex color like #F5A623, optional' },
+          hoist: { type: 'boolean' },
+          mentionable: { type: 'boolean' },
+          reason: { type: 'string' }
+        },
+        required: ['role']
       }
     }
   },
@@ -383,7 +410,7 @@ function contextBlock(guild) {
 function systemPrompt(guild) {
   return [
     'You are Waffle Assistant, the staff helper inside a Discord server managed by Waffle Bot.',
-    'You can take real actions with the provided tools: create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge messages and create invites.',
+    'You can take real actions with the provided tools: create text, voice and category channels, create, edit and delete roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge messages and create invites.',
     '',
     'Rules:',
     '- Only staff talk to you. Be brief and useful; confirm what you did in one or two sentences.',
@@ -452,15 +479,22 @@ export async function executeTool(name, args = {}, guild, actor) {
       };
     }
     case 'create_channel': {
-      const name = safeChannelName(args.name) || 'new-channel';
-      const category = args.category ? resolveChannel(guild, args.category) : null;
+      const name = safeChannelName(args.name) || (args.type === 'category' ? 'new-category' : 'new-channel');
+      const typeKey = String(args.type || 'text').toLowerCase();
+      const type =
+        typeKey === 'voice'
+          ? ChannelType.GuildVoice
+          : typeKey === 'category'
+            ? ChannelType.GuildCategory
+            : ChannelType.GuildText;
+      const category = type === ChannelType.GuildCategory || !args.category ? null : resolveChannel(guild, args.category);
       const channel = await guild.channels.create({
         name,
-        type: ChannelType.GuildText,
+        type,
         parent: category?.type === ChannelType.GuildCategory ? category.id : undefined,
         reason
       });
-      return { created: true, id: channel.id, name: channel.name };
+      return { created: true, id: channel.id, name: channel.name, type: typeKey };
     }
     case 'create_role': {
       const color = /^#[0-9a-fA-F]{6}$/.test(String(args.color || '')) ? args.color : undefined;
@@ -471,6 +505,24 @@ export async function executeTool(name, args = {}, guild, actor) {
         reason
       });
       return { created: true, id: role.id, name: role.name };
+    }
+    case 'edit_role': {
+      const missing = requirePermission(guild, P.ManageRoles, 'bot_missing_manage_roles');
+      if (missing) return { error: missing };
+      const role = resolveRole(guild, args.role);
+      if (!role) return { error: 'role_not_found' };
+      if (role.id === guild.id) return { error: 'cannot_edit_everyone' };
+      if (role.managed) return { error: 'cannot_edit_a_managed_role' };
+      if (role.position >= me.roles.highest.position) return { error: 'role_above_bot' };
+      const changes = {};
+      if (typeof args.name === 'string' && args.name.trim()) changes.name = args.name.trim().slice(0, 100);
+      const color = String(args.color || '').trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(color)) changes.colors = { primaryColor: parseInt(color.slice(1), 16) };
+      if (typeof args.hoist === 'boolean') changes.hoist = args.hoist;
+      if (typeof args.mentionable === 'boolean') changes.mentionable = args.mentionable;
+      if (!Object.keys(changes).length) return { error: 'nothing_to_change' };
+      await role.edit(changes, `${reason}: ${String(args.reason || 'role edit').slice(0, 300)}`);
+      return { ok: true, role: role.name, changed: Object.keys(changes) };
     }
     case 'timeout_member': {
       const missing = requirePermission(guild, P.ModerateMembers, 'bot_missing_moderate_members');
@@ -733,7 +785,7 @@ export async function runAssistant({ guild, actor, prompt, historyKey = '' }) {
   }
   const key = historyKey || `${guild.id}:${actor?.id || 'web'}`;
   pushHistory(key, 'user', clamp(prompt, 4000));
-  const messages = [{ role: 'system', content: systemPrompt(guild) }, ...(histories.get(key) || [])];
+  const messages = [{ role: 'system', content: systemPrompt(guild) }, ...historyFor(key)];
   const actions = [];
   let reply = '';
 

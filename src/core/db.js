@@ -199,6 +199,11 @@ export function initDb() {
       active INTEGER NOT NULL DEFAULT 1
     );
     CREATE INDEX IF NOT EXISTS idx_punishments_active ON punishments (guild_id, active, ends_at);
+    CREATE TABLE IF NOT EXISTS ai_history (
+      key TEXT PRIMARY KEY,
+      messages TEXT NOT NULL DEFAULT '[]',
+      updated_at INTEGER NOT NULL
+    );
   `);
 
   const vouchColumns = db.prepare('PRAGMA table_info(vouches)').all().map((column) => column.name);
@@ -682,6 +687,32 @@ export function listDuePunishments(now = Date.now()) {
 
 export function endPunishment(id) {
   return getDb().prepare('UPDATE punishments SET active = 0 WHERE id = ?').run(id).changes;
+}
+
+/* ---------------- AI assistant history ---------------- */
+
+export function loadAiHistory(key) {
+  const row = getDb().prepare('SELECT messages FROM ai_history WHERE key = ?').get(String(key));
+  if (!row) return [];
+  try {
+    const list = JSON.parse(row.messages);
+    return Array.isArray(list) ? list.filter((item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveAiHistory(key, messages) {
+  const list = Array.isArray(messages) ? messages.slice(-40) : [];
+  getDb()
+    .prepare(
+      'INSERT INTO ai_history (key, messages, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET messages = excluded.messages, updated_at = excluded.updated_at'
+    )
+    .run(String(key), JSON.stringify(list).slice(0, 200_000), Date.now());
+}
+
+export function clearAiHistory(key) {
+  return getDb().prepare('DELETE FROM ai_history WHERE key = ?').run(String(key)).changes;
 }
 
 export function addAudit({ guildId, kind, actorId = null, targetId = null, summary = '' }) {

@@ -17,6 +17,7 @@ import {
   getGiveaway,
   guildStats,
   listAudit,
+  loadAiHistory,
   listGiveaways,
   listLevels,
   listPoints,
@@ -32,7 +33,7 @@ import { postTicketPanel } from '../features/tickets.js';
 import { endGiveaway, rerollGiveaway } from '../features/giveaways.js';
 import { levelSummary } from '../features/levels.js';
 import { postPromotionPanel, weekKey } from '../features/points.js';
-import { aiReady, runAssistant } from '../features/ai.js';
+import { aiReady, clearHistory, runAssistant } from '../features/ai.js';
 import { postVouchPanel } from '../features/vouches.js';
 import { postSuggestionPanel } from '../features/suggestions.js';
 import { postNotifierPanel } from '../features/notifier.js';
@@ -1024,6 +1025,30 @@ export function createApp() {
         historyKey: `${guild.id}:web:${req.session.user.id}`
       });
       res.json({ ok: true, reply, actions });
+    })
+  );
+
+  app.get(
+    '/api/guilds/:id/assistant/history',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      const messages = loadAiHistory(`${req.params.id}:web:${req.session.user.id}`);
+      res.json({
+        ok: true,
+        messages: messages.map((item) => ({ role: item.role === 'assistant' ? 'bot' : 'user', text: item.content }))
+      });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/assistant/reset',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      const cleared = clearHistory(`${req.params.id}:web:${req.session.user.id}`);
+      res.json({ ok: true, cleared: Boolean(cleared) });
     })
   );
 

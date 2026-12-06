@@ -1295,7 +1295,7 @@ function staffView() {
           <div class="field"><label>Staff chat</label>${channelSelect('staff.chatChannelId', s.chatChannelId, { noneLabel: 'Not set' })}</div>
           <div class="field"><label>Staff announcements</label>${channelSelect('staff.announcementsChannelId', s.announcementsChannelId, { noneLabel: 'Not set' })}</div>
           <div class="field"><label>Staff media</label>${channelSelect('staff.mediaChannelId', s.mediaChannelId, { noneLabel: 'Not set' })}</div>
-          <div class="field"><label>Staff logs</label>${channelSelect('staff.logsChannelId', s.logsChannelId, { noneLabel: 'Not set' })}</div>
+          <div class="field"><label>Staff movements log</label>${channelSelect('staff.logsChannelId', s.logsChannelId, { noneLabel: 'Not set' })}</div>
         </div>
         <div class="foot-actions">${saveButton('staff')}</div>
       </div>
@@ -1555,7 +1555,7 @@ function assistantView() {
           `<div class="chat-msg ${item.role === 'user' ? 'mine' : 'bot'}"><div class="chat-bubble">${md(item.text)}</div></div>`
       )
       .join('') ||
-    '<div class="chat-empty">Ask me to create a channel, mute someone, add a role, rename a channel, purge messages or send an announcement.</div>';
+    '<div class="chat-empty">Ask me to create a channel or role, mute, jail, kick or ban someone, purge messages, send an announcement or delete a channel.</div>';
   return `${head(
     'Assistant',
     'A staff chatbot on Discord and here on the web. Give it an AI key once and it can act on the server.',
@@ -1574,7 +1574,8 @@ function assistantView() {
         <div class="foot-actions">${saveButton('ai')}</div>
       </div>
       <div class="card">
-        <div class="card-head"><h3>Web chat</h3><span class="hint">Only you see this</span></div>
+        <div class="card-head"><h3>Web chat</h3><button type="button" class="btn btn-ghost btn-small" data-action="assistant-reset">New chat</button></div>
+        <div class="card-sub">The assistant remembers this conversation. <b>New chat</b> clears it and starts fresh.</div>
         <div class="ai-chat" id="ai-chat">${chat}</div>
         <div class="ai-input">
           <textarea id="ai-prompt" rows="2" placeholder="Create a channel called vip-lounge and mute @someone for 10m"></textarea>
@@ -1593,7 +1594,7 @@ function assistantView() {
         </ul>
         <span class="help">On Render: service → Environment → add AI_API_KEY, then Manual Deploy. Locally: add it to <code>.env</code> and restart.</span>
       </div>
-      <div class="security-note">The assistant can create channels and roles, mute members, move roles, send messages, rename channels and purge up to 50 messages. It cannot ban, kick or delete channels.</div>
+      <div class="security-note">The assistant can create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge up to 100 messages and create invites. It refuses the server owner, Waffle Bot itself and members ranked at or above the bot (or above you).</div>
     </aside>
   </div>`;
 }
@@ -1619,6 +1620,17 @@ async function sendAssistant() {
   const chat = $('ai-chat');
   if (chat) chat.scrollTop = chat.scrollHeight;
   $('ai-prompt')?.focus();
+}
+
+async function resetAssistant() {
+  try {
+    await api(`/api/guilds/${state.guildId}/assistant/reset`, { method: 'POST' });
+    state.assistant = [];
+    toast('Started a new conversation.');
+    renderContent();
+  } catch (error) {
+    toast(error.message, 'error');
+  }
 }
 
 function notifierView() {
@@ -2241,6 +2253,13 @@ async function openGuild(id) {
     state.settings = JSON.parse(JSON.stringify(data.settings));
     state.typeIndex = 0;
     state.message = blankMessage();
+    state.assistant = [];
+    try {
+      const history = await api(`/api/guilds/${id}/assistant/history`);
+      state.assistant = (history.messages || []).slice(-30);
+    } catch {
+      /* the assistant is optional */
+    }
     if (!TABS[state.tab] || state.tab === 'overview') state.tab = state.tab || 'overview';
     history.replaceState(null, '', `#${state.tab}`);
     render();
@@ -2666,6 +2685,9 @@ document.addEventListener('click', async (event) => {
         break;
       case 'assistant-send':
         await sendAssistant();
+        break;
+      case 'assistant-reset':
+        await resetAssistant();
         break;
       case 'add-type':
         addType();

@@ -33,6 +33,7 @@ import { donutStatsEmbed, lookupPlayer } from './donutstats.js';
 import { repostSticky } from './sticky.js';
 import { grantCommandXp, levelSummary } from './levels.js';
 import { demoteMember, promoteMember, weekKey } from './points.js';
+import { logStaffMovement } from './stafflog.js';
 import { aiReady, runAssistant } from './ai.js';
 import { jailMember, muteMember, releaseJail } from './jail.js';
 
@@ -438,6 +439,16 @@ async function strikeCommand(message, { args, prefix }, settings) {
     source: 'strike',
     reason
   });
+  await logStaffMovement(message.guild, {
+    title: `⚠️ Strike #${count}`,
+    description: `<@${user.id}> received a strike from <@${message.author.id}>.`,
+    color: 0xed4245,
+    fields: [
+      { name: 'Member', value: `${user.username} (\`${user.id}\`)`, inline: true },
+      { name: 'Total strikes', value: String(count), inline: true },
+      { name: 'Reason', value: reason.slice(0, 1024) }
+    ]
+  });
   await notice(
     message,
     `⚠️ Strike **#${count}** added to **${user.username}**.\nReason: ${reason}`,
@@ -583,6 +594,15 @@ async function demoCommand(message, { args, prefix }) {
   const reason = args.slice(1).join(' ').trim() || 'No reason provided';
   const result = await demoteMember(member, message.guild);
   if (!result.ok) return notice(message, result.reason);
+  await logStaffMovement(message.guild, {
+    title: '🔻 Staff demotion',
+    description: `<@${user.id}> was demoted by <@${message.author.id}>.`,
+    color: 0xed4245,
+    fields: [
+      { name: 'Rank', value: `${result.from} → ${result.to}`, inline: true },
+      { name: 'Reason', value: reason.slice(0, 1024) }
+    ]
+  });
   return notice(message, `🔻 **${user.username}** demoted: **${result.from}** → **${result.to}**.\nReason: ${reason}`, 9000);
 }
 
@@ -596,6 +616,15 @@ async function promoCommand(message, { args, prefix }) {
   const reason = args.slice(1).join(' ').trim() || 'No reason provided';
   const result = await promoteMember(member, message.guild);
   if (!result.ok) return notice(message, result.reason);
+  await logStaffMovement(message.guild, {
+    title: '🔼 Staff promotion',
+    description: `<@${user.id}> was promoted by <@${message.author.id}>.`,
+    color: 0x57f287,
+    fields: [
+      { name: 'Rank', value: `${result.from} → ${result.to}`, inline: true },
+      { name: 'Reason', value: reason.slice(0, 1024) }
+    ]
+  });
   return notice(message, `🔼 **${user.username}** promoted: **${result.from}** → **${result.to}**.\nReason: ${reason}`, 9000);
 }
 
@@ -610,7 +639,7 @@ async function aiCommand(message, { text, prefix }, settings) {
   try {
     const { reply, actions } = await runAssistant({
       guild: message.guild,
-      actor: message.author,
+      actor: message.member || message.author,
       prompt,
       historyKey: `${message.guild.id}:${message.channelId}`
     });

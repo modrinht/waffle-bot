@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: waffle-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: DEMO
+        value: "0"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: PUBLIC_URL
+        value: ""
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false

@@ -1,0 +1,913 @@
+import express from 'express';
+import session from 'express-session';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { env } from '../core/env.js';
+import { getClient, isBotReady } from '../bot.js';
+import {
+  addAudit,
+  addEntry,
+  createGiveaway,
+  ensureGuild,
+  getMeta,
+  getSettings,
+  getGiveaway,
+  guildStats,
+  listAudit,
+  listGiveaways,
+  listVouches,
+  patchSettings,
+  saveSettings,
+  setMeta
+} from '../core/db.js';
+import { EMOJI_NAMES } from '../core/settings.js';
+import { ensureWaffleAdminRole, uploadWaffleEmojis } from '../core/assets.js';
+import { sendBroadcast } from '../features/webhook.js';
+import { postTicketPanel } from '../features/tickets.js';
+import { endGiveaway, rerollGiveaway } from '../features/giveaways.js';
+import { postVouchPanel } from '../features/vouches.js';
+import { postSuggestionPanel } from '../features/suggestions.js';
+import { postNotifierPanel } from '../features/notifier.js';
+import { postWafflepotPanel } from '../features/honeypot.js';
+import { postDonutStatsPanel } from '../features/donutstats.js';
+import { ensureFeatureChannels } from '../features/channels.js';
+import { generateServer } from '../features/generator.js';
+import { syncGuildStickies } from '../features/sticky.js';
+import { commands } from '../commands/index.js';
+import { welcomePayload } from '../core/panels.js';
+import { renderWelcomeCard } from '../core/cards.js';
+import { AttachmentBuilder } from 'discord.js';
+import { SqliteSessionStore } from './session-store.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const publicDir = path.join(__dirname, 'public');
+const API = 'https://discord.com/api/v10';
+
+const DEMO = {
+  user: { id: '999000000000000001', username: 'waffle_tester', global_name: 'Waffle Tester', avatar: null },
+  guild: {
+    id: '900000000000000001',
+    name: 'Waffle Test Server',
+    icon: null,
+    owner: true,
+    manageable: true,
+    botPresent: true
+  },
+  channels: {
+    general: '910000000000000001',
+    welcome: '910000000000000002',
+    tickets: '910000000000000003',
+    vouches: '910000000000000004',
+    suggestions: '910000000000000005',
+    sticky: '910000000000000006',
+    honeypot: '910000000000000007',
+    notifier: '910000000000000008',
+    log: '910000000000000009',
+    announcements: '910000000000000010',
+    staff: '910000000000000011',
+    donutstats: '910000000000000012',
+    staffMedia: '910000000000000013',
+    staffLogs: '910000000000000014',
+    category: '910000000000000020'
+  },
+  roles: { staff: '920000000000000001', news: '920000000000000002', giveaway: '920000000000000003', members: '920000000000000004' }
+};
+
+function demoMeta() {
+  const text = (id, name, extra = {}) => ({ id, name, type: 0, parentId: null, position: 0, ...extra });
+  return {
+    channels: [
+      { id: DEMO.channels.category, name: 'Waffle Tickets', type: 4, parentId: null, position: 0 },
+      text(DEMO.channels.general, 'general', { position: 1 }),
+      text(DEMO.channels.welcome, 'welcome', { position: 2 }),
+      text(DEMO.channels.tickets, 'open-a-ticket', { position: 3 }),
+      text(DEMO.channels.vouches, 'vouches', { position: 4 }),
+      text(DEMO.channels.suggestions, 'suggestions', { position: 5 }),
+      text(DEMO.channels.sticky, 'rules', { position: 6 }),
+      text(DEMO.channels.honeypot, '🧇︱wafflepot', { position: 7 }),
+      text(DEMO.channels.notifier, 'notification-roles', { position: 8 }),
+      text(DEMO.channels.log, 'waffle-logs', { position: 9 }),
+      text(DEMO.channels.announcements, '📢︱announcements', { position: 10 }),
+      text(DEMO.channels.donutstats, '📊︱donutstats', { position: 11 }),
+      text(DEMO.channels.staff, 'staff-chat', { position: 12 }),
+      text(DEMO.channels.staffMedia, '🖼️︱staff-media', { position: 13 }),
+      text(DEMO.channels.staffLogs, '📋︱staff-logs', { position: 14 })
+    ],
+    roles: [
+      { id: DEMO.roles.staff, name: 'Staff', color: '#F5A623', position: 5 },
+      { id: DEMO.roles.news, name: 'Server News', color: '#3B82F6', position: 4 },
+      { id: DEMO.roles.giveaway, name: 'Giveaway Pings', color: '#57F287', position: 3 },
+      { id: DEMO.roles.members, name: 'Members', color: '#B5BAC1', position: 2 }
+    ],
+    emojis: EMOJI_NAMES,
+    memberCount: 128,
+    setup: { botPresent: true, adminRole: true, emojiCount: EMOJI_NAMES.length, commands: true }
+  };
+}
+
+function seedDemo() {
+  ensureGuild(DEMO.guild.id);
+  if (getMeta('demo_seeded') === '1') return;
+  const settings = getSettings(DEMO.guild.id);
+  settings.staffRoleId = DEMO.roles.staff;
+  settings.logChannelId = DEMO.channels.log;
+  settings.tickets.enabled = true;
+  settings.tickets.panelChannelId = DEMO.channels.tickets;
+  settings.tickets.staffRoleId = DEMO.roles.staff;
+  settings.tickets.categoryId = DEMO.channels.category;
+  settings.tickets.types = settings.tickets.types.map((type) => ({
+    ...type,
+    staffRoleId: DEMO.roles.staff,
+    categoryId: DEMO.channels.category
+  }));
+  settings.welcome = {
+    ...settings.welcome,
+    enabled: true,
+    channelId: DEMO.channels.welcome,
+    message: 'Welcome {user} to **{server}**! You are member **#{count}**. Grab a role in <#910000000000000008>.'
+  };
+  settings.giveaways.pingRoleId = DEMO.roles.giveaway;
+  settings.giveaways.channelId = DEMO.channels.announcements;
+  settings.vouches.channelId = DEMO.channels.vouches;
+  settings.vouches.panelChannelId = DEMO.channels.vouches;
+  settings.suggestions.channelId = DEMO.channels.suggestions;
+  settings.suggestions.panelChannelId = DEMO.channels.suggestions;
+  settings.suggestions.staffRoleId = DEMO.roles.staff;
+  settings.stickies = [
+    {
+      channelId: DEMO.channels.sticky,
+      content:
+        '📌 **Server rules**\n\n1. Be respectful.\n2. No advertising in DMs.\n3. Open a ticket for support.\n4. Have fun!'
+    }
+  ];
+  settings.honeypot = {
+    enabled: true,
+    channelId: DEMO.channels.honeypot,
+    action: 'timeout',
+    timeoutMinutes: 1440,
+    logChannelId: DEMO.channels.log
+  };
+  settings.notifier = {
+    ...settings.notifier,
+    channelId: DEMO.channels.notifier,
+    roles: [
+      { roleId: DEMO.roles.news, label: 'Server news', emoji: 'waffle_bell' },
+      { roleId: DEMO.roles.giveaway, label: 'Giveaway pings', emoji: 'waffle_gift' }
+    ]
+  };
+  settings.donutstats = { enabled: true, channelId: DEMO.channels.donutstats };
+  settings.welcome = { ...settings.welcome, card: true };
+  settings.logging = { ...settings.logging, enabled: true, channelId: DEMO.channels.log };
+  settings.moderation = { ...settings.moderation, logChannelId: DEMO.channels.log };
+  settings.staff = {
+    ...settings.staff,
+    roleIds: [DEMO.roles.staff],
+    chatChannelId: DEMO.channels.staff,
+    announcementsChannelId: DEMO.channels.announcements,
+    mediaChannelId: DEMO.channels.staffMedia,
+    logsChannelId: DEMO.channels.log,
+    ticketCategoryId: DEMO.channels.category
+  };
+  saveSettings(DEMO.guild.id, settings);
+  if (!listAudit(DEMO.guild.id, 1).length) {
+    addAudit({ guildId: DEMO.guild.id, kind: 'member-join', targetId: DEMO.user.id, summary: '@waffle_tester joined the server' });
+    addAudit({ guildId: DEMO.guild.id, kind: 'channel-create', targetId: DEMO.channels.announcements, summary: 'Channel #announcements created' });
+    addAudit({ guildId: DEMO.guild.id, kind: 'command', actorId: DEMO.user.id, summary: '/giveaway used in #announcements' });
+    addAudit({ guildId: DEMO.guild.id, kind: 'moderation-swear', targetId: '900000000000000099', summary: 'Swear filter removed a message (warning 1)' });
+    addAudit({ guildId: DEMO.guild.id, kind: 'role-update', summary: 'Role @Staff permissions updated' });
+  }
+
+  const existing = listGiveaways(DEMO.guild.id);
+  if (!existing.length) {
+    const id = createGiveaway({
+      guildId: DEMO.guild.id,
+      channelId: DEMO.channels.announcements,
+      hostId: DEMO.user.id,
+      title: 'Giveaway',
+      prize: '1x DonutAC client',
+      winners: 1,
+      endsAt: Date.now() + 4 * 86_400_000
+    });
+    for (let i = 0; i < 121; i += 1) {
+      addEntry(id, `9500000000000${String(10000 + i).padStart(5, '0')}`);
+    }
+  }
+  setMeta('demo_seeded', '1');
+}
+
+function avatarUrl(user) {
+  if (!user?.avatar) return null;
+  const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
+  return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
+}
+
+function iconUrl(guild) {
+  if (!guild?.icon) return null;
+  const ext = guild.icon.startsWith('a_') ? 'gif' : 'png';
+  return `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${ext}?size=128`;
+}
+
+const MANAGE_GUILD = 0x20n;
+const ADMINISTRATOR = 0x8n;
+
+function canManage(guild) {
+  if (guild.owner) return true;
+  try {
+    const permissions = BigInt(guild.permissions || '0');
+    return (permissions & MANAGE_GUILD) !== 0n || (permissions & ADMINISTRATOR) !== 0n;
+  } catch {
+    return false;
+  }
+}
+
+function mapGuilds(list, client) {
+  return list
+    .filter((guild) => canManage(guild))
+    .map((guild) => ({
+      id: guild.id,
+      name: guild.name,
+      icon: iconUrl(guild),
+      owner: Boolean(guild.owner),
+      manageable: true,
+      botPresent: client ? client.guilds.cache.has(guild.id) : false
+    }))
+    .sort((a, b) => Number(b.botPresent) - Number(a.botPresent) || a.name.localeCompare(b.name));
+}
+
+async function fetchDiscord(pathname, token, options = {}) {
+  const response = await fetch(`${API}${pathname}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(options.headers || {})
+    }
+  });
+  if (!response.ok) {
+    const error = new Error(`Discord API ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}
+
+async function refreshAccessToken(req) {
+  if (!req.session.refreshToken || !env.oauthReady) return false;
+  const body = new URLSearchParams({
+    client_id: env.clientId,
+    client_secret: env.clientSecret,
+    grant_type: 'refresh_token',
+    refresh_token: req.session.refreshToken
+  });
+  const response = await fetch(`${API}/oauth2/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body
+  });
+  if (!response.ok) {
+    req.session.token = undefined;
+    req.session.refreshToken = undefined;
+    return false;
+  }
+  const token = await response.json();
+  req.session.token = token.access_token;
+  if (token.refresh_token) req.session.refreshToken = token.refresh_token;
+  return true;
+}
+
+async function refreshGuilds(req, force = false) {
+  if (req.session.demo) return req.session.guilds;
+  if (!force && Date.now() - (req.session.guildsAt || 0) < 120_000) return req.session.guilds;
+  if (!req.session.token && !(await refreshAccessToken(req))) return req.session.guilds;
+  const apply = (guilds) => {
+    req.session.guilds = mapGuilds(guilds, getClient());
+    req.session.guildsAt = Date.now();
+    return req.session.guilds;
+  };
+  try {
+    return apply(await fetchDiscord('/users/@me/guilds', req.session.token));
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    if (!(await refreshAccessToken(req))) return req.session.guilds;
+    return apply(await fetchDiscord('/users/@me/guilds', req.session.token));
+  }
+}
+
+function guildMeta(guild) {
+  if (!guild) return { channels: [], roles: [], emojis: [], memberCount: 0, setup: {} };
+  const me = guild.members.me;
+  const channels = [...guild.channels.cache.values()]
+    .filter((channel) => [0, 4, 5].includes(channel.type))
+    .map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      type: channel.type,
+      parentId: channel.parentId || null,
+      position: channel.rawPosition ?? channel.position ?? 0
+    }))
+    .sort((a, b) => a.position - b.position);
+  const roles = [...guild.roles.cache.values()]
+    .filter((role) => role.id !== guild.id && !role.managed)
+    .map((role) => ({ id: role.id, name: role.name, color: role.hexColor, position: role.position }))
+    .sort((a, b) => b.position - a.position);
+  const emojis = [...guild.emojis.cache.values()].map((emoji) => emoji.name);
+  const adminRole = guild.roles.cache.some((role) => role.name === 'Waffle Bot' && !role.managed);
+  return {
+    channels,
+    roles,
+    emojis,
+    memberCount: guild.memberCount,
+    setup: {
+      botPresent: true,
+      adminRole,
+      emojiCount: EMOJI_NAMES.filter((name) => emojis.includes(name)).length,
+      commands: Boolean(getMeta(`commands_${guild.id}`)),
+      highestRole: me?.roles?.highest?.position ?? 0
+    }
+  };
+}
+
+function asyncHandler(fn) {
+  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+}
+
+const jsonLimit = express.json({ limit: '256kb' });
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; img-src 'self' data: https://cdn.discordapp.com https://media.discordapp.net; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'"
+    );
+    next();
+  });
+
+  app.use(
+    session({
+      name: 'waffle.sid',
+      secret: env.sessionSecret,
+      store: new SqliteSessionStore(),
+      resave: false,
+      saveUninitialized: false,
+      rolling: true,
+      cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: env.cookieSecure,
+        maxAge: 90 * 86_400_000
+      }
+    })
+  );
+
+  if (env.demo) {
+    seedDemo();
+    app.get('/demo', (req, res) => {
+      req.session.user = DEMO.user;
+      req.session.demo = true;
+      req.session.guilds = [{ ...DEMO.guild }];
+      res.redirect('/dashboard');
+    });
+  }
+
+  const postHits = new Map();
+  app.use((req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD') return next();
+    if (req.headers.origin) {
+      const allowed = new Set([env.publicUrl, `${req.protocol}://${req.headers.host}`]);
+      if (!allowed.has(req.headers.origin)) {
+        return res.status(403).json({ error: 'Invalid origin.' });
+      }
+    }
+    const key = req.ip || 'unknown';
+    const entry = postHits.get(key) || { count: 0, reset: Date.now() + 60_000 };
+    if (Date.now() > entry.reset) {
+      entry.count = 0;
+      entry.reset = Date.now() + 60_000;
+    }
+    entry.count += 1;
+    postHits.set(key, entry);
+    if (entry.count > 90) return res.status(429).json({ error: 'Too many requests, slow down.' });
+    next();
+  });
+
+  function requireAuth(req, res, next) {
+    if (!req.session.user) return res.status(401).json({ error: 'login_required' });
+    next();
+  }
+
+  function guildAccess(req, res, next) {
+    const settingsGuild = (req.session.guilds || []).find((guild) => guild.id === req.params.id);
+    if (!settingsGuild) return res.status(403).json({ error: 'You do not have Manage Server in that server.' });
+    req.guildEntry = settingsGuild;
+    next();
+  }
+
+  function liveGuild(req, res) {
+    const client = getClient();
+    if (!client?.isReady()) {
+      res.status(400).json({ error: 'Waffle Bot is not connected yet. Add your token in .env and restart.' });
+      return null;
+    }
+    const guild = client.guilds.cache.get(req.params.id);
+    if (!guild) {
+      res.status(400).json({ error: 'Waffle Bot is not in that server yet. Invite it first.' });
+      return null;
+    }
+    return guild;
+  }
+
+  /* ---------- pages ---------- */
+
+  app.get('/', (req, res) => {
+    if (req.session.user) return res.redirect('/dashboard');
+    res.sendFile(path.join(publicDir, 'index.html'));
+  });
+  app.get('/dashboard', (req, res) => {
+    if (!req.session.user) return res.redirect('/?login=1');
+    res.sendFile(path.join(publicDir, 'dashboard.html'));
+  });
+  app.get('/dashboard.html', (req, res) => res.redirect('/dashboard'));
+  app.get('/favicon.ico', (req, res) => res.redirect('/assets/avatar.png'));
+
+  /* ---------- auth ---------- */
+
+  app.get('/auth/login', (req, res) => {
+    if (!env.oauthReady) return res.redirect('/?error=oauth');
+    const state = crypto.randomBytes(16).toString('hex');
+    req.session.oauthState = state;
+    const params = new URLSearchParams({
+      client_id: env.clientId,
+      redirect_uri: `${env.publicUrl}/auth/callback`,
+      response_type: 'code',
+      scope: 'identify guilds',
+      state
+    });
+    res.redirect(`https://discord.com/oauth2/authorize?${params.toString()}`);
+  });
+
+  app.get(
+    '/auth/callback',
+    asyncHandler(async (req, res) => {
+      if (!env.oauthReady) return res.redirect('/?error=oauth');
+      if (!req.query.code || req.query.state !== req.session.oauthState) {
+        return res.redirect('/?error=state');
+      }
+      delete req.session.oauthState;
+      const body = new URLSearchParams({
+        client_id: env.clientId,
+        client_secret: env.clientSecret,
+        grant_type: 'authorization_code',
+        code: String(req.query.code),
+        redirect_uri: `${env.publicUrl}/auth/callback`
+      });
+      const tokenResponse = await fetch(`${API}/oauth2/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body
+      });
+      if (!tokenResponse.ok) return res.redirect('/?error=token');
+      const token = await tokenResponse.json();
+      const user = await fetchDiscord('/users/@me', token.access_token);
+      const guilds = await fetchDiscord('/users/@me/guilds', token.access_token);
+      req.session.user = {
+        id: user.id,
+        username: user.username,
+        global_name: user.global_name || user.username,
+        avatar: avatarUrl(user)
+      };
+      req.session.token = token.access_token;
+      req.session.refreshToken = token.refresh_token || undefined;
+      req.session.demo = false;
+      req.session.guilds = mapGuilds(guilds, getClient());
+      req.session.guildsAt = Date.now();
+      res.redirect('/dashboard');
+    })
+  );
+
+  app.post('/auth/logout', (req, res) => {
+    req.session.destroy(() => {
+      res.clearCookie('waffle.sid');
+      res.json({ ok: true });
+    });
+  });
+
+  app.get('/assets/waffle-bg.png', (req, res) => res.sendFile(path.join(env.root, 'assets', 'waffle-bg.png')));
+  app.use(express.static(publicDir));
+  app.use('/assets/emojis', express.static(env.emojiDir, { maxAge: '7d' }));
+
+  /* ---------- session / config ---------- */
+
+  app.get('/api/config', (req, res) => {
+    res.json({
+      oauthReady: env.oauthReady,
+      demo: env.demo,
+      botReady: isBotReady(),
+      clientId: env.clientId || null,
+      supportServer: env.supportServer,
+      publicUrl: env.publicUrl,
+      permissions: '8'
+    });
+  });
+
+  app.get(
+    '/api/session',
+    asyncHandler(async (req, res) => {
+      if (!req.session.user) return res.json({ user: null, guilds: [], demo: env.demo });
+      try {
+        await refreshGuilds(req, req.query.refresh === '1');
+      } catch (error) {
+        console.warn('[web] guild refresh failed, using cached list:', error.message);
+      }
+      res.json({
+        user: req.session.user,
+        guilds: req.session.guilds || [],
+        demo: Boolean(req.session.demo),
+        botReady: isBotReady()
+      });
+    })
+  );
+
+  /* ---------- guild data ---------- */
+
+  app.get(
+    '/api/guilds/:id',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      const id = req.params.id;
+      ensureGuild(id);
+      const settings = getSettings(id);
+      const demo = Boolean(req.session.demo);
+      let meta;
+      if (demo) {
+        meta = demoMeta();
+      } else {
+        const client = getClient();
+        const guild = client?.guilds?.cache?.get(id);
+        meta = guildMeta(guild);
+      }
+      const giveaways = listGiveaways(id).map((giveaway) => ({
+        id: giveaway.id,
+        title: giveaway.title,
+        prize: giveaway.prize,
+        winners: giveaway.winners,
+        entries: giveaway.entries,
+        ends_at: giveaway.ends_at,
+        ended: Boolean(giveaway.ended),
+        channel_id: giveaway.channel_id,
+        host_id: giveaway.host_id
+      }));
+      res.json({
+        guild: {
+          ...req.guildEntry,
+          memberCount: meta.memberCount,
+          botPresent: demo ? true : Boolean(getClient()?.guilds?.cache?.has(id))
+        },
+        settings,
+        meta,
+        stats: guildStats(id),
+        giveaways,
+        recentVouches: listVouches(id, 5),
+        audit: listAudit(id, 80),
+        demo
+      });
+    })
+  );
+
+  app.get(
+    '/api/guilds/:id/audit',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      const limit = Number(req.query.limit) || 80;
+      res.json({ ok: true, audit: listAudit(req.params.id, limit) });
+    })
+  );
+
+  app.patch(
+    '/api/guilds/:id/settings',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      const { section, value } = req.body || {};
+      const allowed = [
+        'tickets',
+        'welcome',
+        'giveaways',
+        'vouches',
+        'suggestions',
+        'stickies',
+        'honeypot',
+        'notifier',
+        'donutstats',
+        'moderation',
+        'logging',
+        'staff',
+        'prefix',
+        'general'
+      ];
+      if (!allowed.includes(section)) return res.status(400).json({ error: 'Unknown settings section.' });
+
+      let settings;
+      if (section === 'general') {
+        settings = patchSettings(req.params.id, 'staffRoleId', value?.staffRoleId);
+        settings = patchSettings(req.params.id, 'logChannelId', value?.logChannelId);
+      } else {
+        settings = patchSettings(req.params.id, section, value);
+      }
+
+      let synced = false;
+      if (section === 'stickies' && !req.session.demo) {
+        const client = getClient();
+        if (client?.isReady()) {
+          await syncGuildStickies(client, req.params.id).catch((error) =>
+            console.warn('[dashboard] sticky sync:', error.message)
+          );
+          synced = true;
+        }
+      }
+      res.json({ ok: true, settings, synced });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/panels/:kind',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) {
+        return res.status(400).json({ error: 'Demo mode: connect the bot to post panels for real.' });
+      }
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const kind = req.params.kind;
+      const settings = getSettings(req.params.id);
+      const requestedChannel = typeof req.body?.channelId === 'string' ? req.body.channelId : '';
+
+      let message;
+      if (kind === 'tickets') {
+        const channelId = requestedChannel || settings.tickets.panelChannelId;
+        message = await postTicketPanel(getClient(), guild, settings, channelId);
+        if (requestedChannel && requestedChannel !== settings.tickets.panelChannelId) {
+          settings.tickets.panelChannelId = requestedChannel;
+          saveSettings(req.params.id, settings);
+        }
+      } else if (kind === 'vouches') {
+        const channelId = requestedChannel || settings.vouches.panelChannelId || settings.vouches.channelId;
+        message = await postVouchPanel(getClient(), guild, {
+          ...settings,
+          vouches: {
+            ...settings.vouches,
+            channelId: settings.vouches.channelId || channelId,
+            panelChannelId: channelId
+          }
+        });
+        if (channelId && (!settings.vouches.channelId || !settings.vouches.panelChannelId)) {
+          settings.vouches.channelId = settings.vouches.channelId || channelId;
+          settings.vouches.panelChannelId = channelId;
+          saveSettings(req.params.id, settings);
+        }
+      } else if (kind === 'suggestions') {
+        const channelId =
+          requestedChannel || settings.suggestions.panelChannelId || settings.suggestions.channelId;
+        message = await postSuggestionPanel(getClient(), guild, {
+          ...settings,
+          suggestions: {
+            ...settings.suggestions,
+            channelId: settings.suggestions.channelId || channelId,
+            panelChannelId: channelId
+          }
+        });
+        if (channelId && (!settings.suggestions.channelId || !settings.suggestions.panelChannelId)) {
+          settings.suggestions.channelId = settings.suggestions.channelId || channelId;
+          settings.suggestions.panelChannelId = channelId;
+          saveSettings(req.params.id, settings);
+        }
+      } else if (kind === 'notifier') {
+        const channelId = requestedChannel || settings.notifier.channelId;
+        message = await postNotifierPanel(getClient(), guild, {
+          ...settings,
+          notifier: { ...settings.notifier, channelId }
+        });
+        if (channelId && channelId !== settings.notifier.channelId) {
+          settings.notifier.channelId = channelId;
+          saveSettings(req.params.id, settings);
+        }
+      } else if (kind === 'wafflepot') {
+        const channelId = requestedChannel || settings.honeypot.channelId;
+        message = await postWafflepotPanel(getClient(), guild, {
+          ...settings,
+          honeypot: { ...settings.honeypot, channelId }
+        });
+        if (channelId && channelId !== settings.honeypot.channelId) {
+          settings.honeypot.channelId = channelId;
+          saveSettings(req.params.id, settings);
+        }
+      } else if (kind === 'donutstats') {
+        const channelId = requestedChannel || settings.donutstats.channelId;
+        message = await postDonutStatsPanel(getClient(), guild, {
+          ...settings,
+          donutstats: { ...settings.donutstats, channelId }
+        });
+        if (channelId && channelId !== settings.donutstats.channelId) {
+          settings.donutstats.channelId = channelId;
+          saveSettings(req.params.id, settings);
+        }
+      } else {
+        return res.status(400).json({ error: 'Unknown panel type.' });
+      }
+      res.json({ ok: true, url: message.url });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/stickies/post',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const client = getClient();
+      await syncGuildStickies(client, req.params.id);
+      res.json({ ok: true });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/test/welcome',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const settings = getSettings(req.params.id);
+      const channelId = settings.welcome.channelId;
+      if (!channelId) return res.status(400).json({ error: 'Choose a welcome channel first.' });
+      const channel = await guild.channels.fetch(channelId).catch(() => null);
+      if (!channel?.isTextBased()) return res.status(400).json({ error: 'Welcome channel not found.' });
+      const member =
+        (await guild.members.fetch(req.session.user.id).catch(() => null)) || guild.members.me;
+      let message;
+      if (settings.welcome.card) {
+        const card = await renderWelcomeCard({
+          username: member.user.username,
+          avatarUrl: member.user.displayAvatarURL({ extension: 'png', size: 256 }),
+          memberCount: guild.memberCount,
+          font: settings.welcome.font
+        });
+        message = await channel.send({
+          content: `<@${member.id}>`,
+          files: [new AttachmentBuilder(card, { name: 'welcome.png' })],
+          allowedMentions: { users: [member.id] }
+        });
+      } else {
+        message = await channel.send(welcomePayload(member, settings));
+      }
+      res.json({ ok: true, url: message.url });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/messages',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const result = await sendBroadcast(getClient(), guild, { ...req.body, userId: req.session.user.id });
+      res.json({ ok: true, url: result.message.url, viaWebhook: result.viaWebhook });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/giveaways/:giveawayId/end',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const giveaway = getGiveaway(Number(req.params.giveawayId));
+      if (!giveaway || giveaway.guild_id !== req.params.id) {
+        return res.status(404).json({ error: 'Giveaway not found.' });
+      }
+      if (giveaway.ended) return res.status(400).json({ error: 'That giveaway already ended.' });
+      const winners = await endGiveaway(getClient(), giveaway);
+      res.json({ ok: true, winners });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/giveaways/:giveawayId/reroll',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const giveaway = getGiveaway(Number(req.params.giveawayId));
+      if (!giveaway || giveaway.guild_id !== req.params.id) {
+        return res.status(404).json({ error: 'Giveaway not found.' });
+      }
+      if (!giveaway.ended) return res.status(400).json({ error: 'End the giveaway before rerolling.' });
+      const winners = await rerollGiveaway(getClient(), giveaway);
+      res.json({ ok: true, winners });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/setup/repair',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      let roleCreated = false;
+      let emojiUploaded = 0;
+      try {
+        const role = await ensureWaffleAdminRole(guild);
+        roleCreated = role.created;
+      } catch (error) {
+        return res.status(400).json({ error: error.message });
+      }
+      try {
+        const emoji = await uploadWaffleEmojis(guild);
+        emojiUploaded = emoji.uploaded.length;
+      } catch {
+        /* reported below via meta */
+      }
+      try {
+        await guild.commands.set(commands.map((command) => command.data.toJSON()));
+        setMeta(`commands_${guild.id}`, String(Date.now()));
+      } catch {
+        /* commands can fail without applications.commands scope */
+      }
+      let channelsCreated = [];
+      try {
+        const result = await ensureFeatureChannels(guild, { force: true });
+        channelsCreated = result.created || [];
+      } catch (error) {
+        console.warn('[dashboard] channels:', error.message);
+      }
+      res.json({ ok: true, roleCreated, emojiUploaded, channelsCreated, setup: guildMeta(guild).setup });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/generate',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      if (String(req.body?.confirm || '') !== 'DELETE-ALL') {
+        return res.status(400).json({
+          error: 'Type DELETE-ALL to confirm. This deletes every channel and role first.'
+        });
+      }
+      const result = await generateServer(guild);
+      res.json({ ok: true, ...result });
+    })
+  );
+
+  app.use((req, res) => {
+    if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found.' });
+    res.status(404).sendFile(path.join(publicDir, 'index.html'));
+  });
+
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    console.error('[web]', error);
+    res.status(500).json({ error: error.message || 'Unexpected server error.' });
+  });
+
+  return app;
+}
+
+export async function startWeb() {
+  const app = createApp();
+  return new Promise((resolve, reject) => {
+    const server = app.listen(env.port, () => {
+      console.log(`[web] http://localhost:${env.port}`);
+      resolve(server);
+    });
+    server.on('error', reject);
+  });
+}

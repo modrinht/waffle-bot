@@ -1,0 +1,2469 @@
+'use strict';
+
+/* ------------------------------------------------------------------ */
+/* helpers                                                             */
+/* ------------------------------------------------------------------ */
+
+const $ = (id) => document.getElementById(id);
+const SUPPORT_FALLBACK = 'https://discord.gg/6zgHXYbKYh';
+
+const EMOJI_CHOICES = [
+  'waffle_logo',
+  'waffle_star',
+  'waffle_users',
+  'waffle_pin',
+  'waffle_clock',
+  'waffle_bell',
+  'waffle_ticket',
+  'waffle_gift',
+  'waffle_heart',
+  'waffle_megaphone',
+  'waffle_shield',
+  'waffle_check',
+  'waffle_cross',
+  'waffle_lifebuoy',
+  'waffle_image',
+  'waffle_sparkles'
+];
+
+const FONTS = [
+  ['segoe', 'Segoe UI', 'Segoe UI'],
+  ['arial', 'Arial', 'Arial'],
+  ['impact', 'Impact', 'Impact'],
+  ['verdana', 'Verdana', 'Verdana'],
+  ['tahoma', 'Tahoma', 'Tahoma'],
+  ['trebuchet', 'Trebuchet MS', 'Trebuchet MS'],
+  ['georgia', 'Georgia', 'Georgia'],
+  ['times', 'Times New Roman', 'Times New Roman'],
+  ['courier', 'Courier New', 'Courier New'],
+  ['consolas', 'Consolas', 'Consolas'],
+  ['comic', 'Comic Sans MS', 'Comic Sans MS'],
+  ['bahnschrift', 'Bahnschrift', 'Bahnschrift'],
+  ['candara', 'Candara', 'Candara'],
+  ['franklin', 'Franklin Gothic', 'Franklin Gothic Medium'],
+  ['palatino', 'Palatino Linotype', 'Palatino Linotype']
+];
+
+const GENERATOR_PLAN = {
+  categories: [
+    {
+      name: '📁︱General',
+      channels: [
+        ['📢︱announcements', 'read'], ['📢︱sub-announcements', 'read'], ['📋︱rules', 'read'],
+        ['👋︱welcome', 'read'], ['💎︱boosts', 'read'], ['📋︱role-info', 'read'],
+        ['📋︱applications', 'read'], ['🎫︱tickets', 'read'], ['🎉︱giveaways', 'read'],
+        ['🎉︱daily-giveaways', 'read'], ['🏅︱proof', 'read'], ['🧸︱uploads', 'media'],
+        ['🔴︱streams', 'read'], ['🟢︱video-suggestions', 'chat']
+      ]
+    },
+    {
+      name: '🗂️︱Channel',
+      channels: [
+        ['💬︱chat', 'chat'], ['🛠️︱commands', 'read'], ['🎬︱stream-memes', 'media'],
+        ['👋︱self-promo', 'chat'], ['🚀︱level', 'read'], ['🏅︱event', 'read'],
+        ['❌︱temp-chat', 'chat'], ['💵︱spawner-prices', 'read'], ['🗂️︱packs', 'read'],
+        ['🏪︱market', 'media'], ['🟩︱staff-market', 'staff'], ['✅︱are-we-legit', 'read'],
+        ['✅︱vouches', 'read'], ['🏅︱staff-vouches', 'staff']
+      ]
+    },
+    {
+      name: '🛠️︱Staff',
+      channels: [
+        ['💬︱staff-chat', 'staff'], ['📢︱staff-announcements', 'staff'],
+        ['🖼️︱staff-media', 'staff'], ['📋︱staff-logs', 'staff']
+      ]
+    },
+    {
+      name: '🎫︱Tickets',
+      channels: []
+    }
+  ],
+  roles: [
+    '👑 Owner', '🏆 Executive Manager', '🔵 Head Administrator', '🔵 Administrator', '🔧 Senior Moderator',
+    '🟡 Moderator', '🔵 Senior Helper', '🟢 Helper', '🟢 Trial Staff', '⚪ Staff Team',
+    '🎉 Giveaway Manager', '⚪ Exclusive Sponsor', '⚪ Diamond Sponsor', '⚪ Gold Sponsor', '⚪ Silver Sponsor',
+    '⚪ Bronze Sponsor', '🏅 Giveaway Winner', '🎨 Content Creator', '🔵 Member', '🔔 Giveaway Pings',
+    '📢 Announcement Pings', '🎉 Event Pings', '🏆 Big Giveaway Pings', '🎬 Stream Pings',
+    '🌟 Community Updates', '🔵 Sponsor Pings', '🎉 Giveaway Perms', '📋 Shop Updates', '🏪 Market Trader',
+    '🌱 Level 1 | Rookie', '🪨 Level 5 | Beginner', '🥛 Level 10 | Grinder', '⚔️ Level 15 | Warrior',
+    '🔥 Level 20 | Rising Star', '💰 Level 25 | Money Maker', '💎 Level 30 | Elite', '⚡ Level 35 | Veteran',
+    '🌟 Level 40 | Legend', '🏆 Level 50 | Champion', '🛡️ Level 100 | Immortal', '🔥 Level 125 | Divine',
+    '🌐 NA EAST', '🌐 EUROPE'
+  ]
+};
+
+const ACCESS_LABELS = {
+  read: 'read-only',
+  chat: 'chat',
+  media: 'chat + files',
+  staff: 'staff only'
+};
+
+const ICONS = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
+  ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 0 0 2-2V6h14v1a2 2 0 0 0 2 2v6a2 2 0 0 0-2 2v1H5v-1a2 2 0 0 0-2-2Z"/><path d="M13 6v12"/></svg>',
+  smile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/><path d="M7.5 8a2.5 2.5 0 1 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 1 1 0 5"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-8.5C1.5 8 3 5 6 5c1.8 0 3 1 4 2 1-1 2.2-2 4-2 3 0 4.5 3 3 6.5C19 15.6 12 20 12 20Z"/></svg>',
+  sparkles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8Z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9Z"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z"/><path d="m9 12 2 2 4-4"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l3 6 5-14h4"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6"/><path d="M18 20a6 6 0 0 0-3-5"/></svg>',
+  wand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 5 5"/><path d="m13 6 5 5"/><path d="m4 20 9-9"/><path d="m3 21 3-1 1-3"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
+  logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>'
+};
+
+const state = {
+  config: null,
+  user: null,
+  guilds: [],
+  guildId: localStorage.getItem('waffle.guild') || '',
+  data: null,
+  settings: null,
+  tab: 'overview',
+  typeIndex: 0,
+  message: blankMessage(),
+  picker: false,
+  loading: false
+};
+
+function blankMessage() {
+  return {
+    channelId: '',
+    content: '',
+    embedEnabled: true,
+    title: '',
+    description: '',
+    color: '#F5A623',
+    username: '',
+    avatarUrl: ''
+  };
+}
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[ch]));
+}
+
+function safeColor(value) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(value || '')) ? value : '#F5A623';
+}
+
+function safeEmojiName(value) {
+  return /^waffle_[a-z0-9_]+$/.test(String(value || '')) ? value : null;
+}
+
+function emojiMarkup(name, cls = '') {
+  const file = safeEmojiName(name);
+  if (file) return `<img class="dc-emoji ${cls}" src="/assets/emojis/${file}.png" alt="">`;
+  return `<span class="dc-emoji-text">${esc(name || '🧇')}</span>`;
+}
+
+function emojiLabel(name) {
+  const file = safeEmojiName(name);
+  if (!file) return name || 'Custom';
+  const words = file.replace(/^waffle_/, '').replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function md(text) {
+  return esc(text).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+}
+
+function truncateText(text, length) {
+  const value = String(text || '');
+  return value.length > length ? `${value.slice(0, length - 1)}…` : value;
+}
+
+function relative(ms) {
+  const diff = Number(ms) - Date.now();
+  if (!Number.isFinite(diff) || diff <= 0) return 'ended';
+  const minutes = Math.max(1, Math.round(diff / 60000));
+  if (minutes < 60) return `in ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `in ${hours} hour${hours === 1 ? '' : 's'}`;
+  const days = Math.round(hours / 24);
+  return `in ${days} day${days === 1 ? '' : 's'}`;
+}
+
+function fullDate(ms) {
+  const date = new Date(Number(ms));
+  if (Number.isNaN(date.getTime())) return 'unknown';
+  return `${date.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric'
+  })} ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+function timeAgo(ms) {
+  const diff = Date.now() - Number(ms);
+  if (!Number.isFinite(diff) || diff < 0) return 'just now';
+  if (diff < 60_000) return 'just now';
+  const minutes = Math.round(diff / 60_000);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return `${days} d ago`;
+}
+
+function durationMs(value) {
+  const match = String(value || '').match(/^(\d{1,3})([mhd])$/i);
+  if (!match) return 4 * 86_400_000;
+  const unit = match[2].toLowerCase();
+  return Number(match[1]) * (unit === 'm' ? 60_000 : unit === 'h' ? 3_600_000 : 86_400_000);
+}
+
+function getPath(obj, path) {
+  return String(path || '').split('.').reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
+}
+
+function setPath(obj, path, value) {
+  const parts = String(path || '').split('.');
+  const last = parts.pop();
+  let target = obj;
+  for (const part of parts) {
+    if (target == null) return;
+    target = target[part];
+  }
+  if (target != null) target[last] = value;
+}
+
+function readValue(el) {
+  if (el.type === 'checkbox') return el.checked;
+  if (el.type === 'number') return el.value === '' ? '' : Number(el.value);
+  return el.value;
+}
+
+function currentGuild() {
+  const entry = state.guilds.find((guild) => guild.id === state.guildId);
+  const live = state.data?.guild;
+  if (entry) {
+    return {
+      ...entry,
+      memberCount: live?.memberCount ?? entry.memberCount,
+      botPresent: live ? Boolean(live.botPresent) : Boolean(entry.botPresent)
+    };
+  }
+  if (live && live.id === state.guildId) return live;
+  return null;
+}
+
+function guildAvatar(guild, fallbackSize = '') {
+  if (guild?.icon) {
+    return `<img src="${esc(guild.icon)}" alt="">`;
+  }
+  const letter = (guild?.name || '?').slice(0, 1).toUpperCase();
+  return `<span${fallbackSize ? ` style="font-size:${fallbackSize}"` : ''}>${esc(letter)}</span>`;
+}
+
+function userName() {
+  return state.user?.global_name || state.user?.username || 'member';
+}
+
+function userAvatar() {
+  return state.user?.avatar || '/assets/avatar.png';
+}
+
+function inviteUrl(guildId) {
+  const clientId = state.config?.clientId;
+  if (!clientId) return '';
+  const params = new URLSearchParams({
+    client_id: clientId,
+    permissions: '8',
+    scope: 'bot applications.commands'
+  });
+  if (guildId) {
+    params.set('guild_id', guildId);
+    params.set('disable_guild_select', 'true');
+  }
+  return `https://discord.com/oauth2/authorize?${params.toString()}`;
+}
+
+function inviteButton(guildId, label = 'Invite Waffle Bot') {
+  const url = inviteUrl(guildId);
+  if (!url) {
+    return `<button type="button" class="btn btn-primary" disabled title="Add DISCORD_CLIENT_ID in .env first">${esc(label)}</button>`;
+  }
+  return `<a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noreferrer">${esc(label)}</a>`;
+}
+
+function ghostInvite(guildId, label = 'Invite') {
+  const url = inviteUrl(guildId);
+  if (!url) {
+    return `<button type="button" class="btn btn-ghost" disabled title="Add DISCORD_CLIENT_ID in .env first">${esc(label)}</button>`;
+  }
+  return `<a class="btn btn-ghost" href="${esc(url)}" target="_blank" rel="noreferrer">${esc(label)}</a>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* small form builders                                                 */
+/* ------------------------------------------------------------------ */
+
+function metaChannels() {
+  return state.data?.meta?.channels || [];
+}
+
+function metaRoles() {
+  return state.data?.meta?.roles || [];
+}
+
+function channelName(id) {
+  return metaChannels().find((channel) => channel.id === id)?.name || '';
+}
+
+function roleName(id) {
+  return metaRoles().find((role) => role.id === id)?.name || '';
+}
+
+function channelOptions(selected, { allowNone = true, noneLabel = 'Choose a channel…' } = {}) {
+  const categories = new Map(metaChannels().filter((c) => c.type === 4).map((c) => [c.id, c.name]));
+  const channels = metaChannels().filter((c) => c.type === 0 || c.type === 5);
+  let html = allowNone ? `<option value="">${esc(noneLabel)}</option>` : '';
+  if (!channels.length) html += '<option value="" disabled>No text channels found</option>';
+  if (selected && !channels.some((c) => c.id === selected)) {
+    html += `<option value="${esc(selected)}" selected>Unknown channel</option>`;
+  }
+  for (const channel of channels) {
+    const category = channel.parentId ? categories.get(channel.parentId) : '';
+    const label = `#${channel.name}${category ? ` — ${category}` : ''}`;
+    html += `<option value="${esc(channel.id)}" ${channel.id === selected ? 'selected' : ''}>${esc(label)}</option>`;
+  }
+  return html;
+}
+
+function channelSelect(path, selected, options = {}) {
+  return `<select data-path="${esc(path)}">${channelOptions(selected, options)}</select>`;
+}
+
+function fontSelect(path, selected) {
+  const options = FONTS.map(
+    ([id, label]) => `<option value="${esc(id)}" ${id === selected ? 'selected' : ''}>${esc(label)}</option>`
+  ).join('');
+  return `<select data-path="${esc(path)}">${options}</select>`;
+}
+
+function roleOptions(selected, noneLabel = 'Use default') {
+  const roles = metaRoles();
+  let html = `<option value="">${esc(noneLabel)}</option>`;
+  if (selected && !roles.some((role) => role.id === selected)) {
+    html += `<option value="${esc(selected)}" selected>Unknown role</option>`;
+  }
+  for (const role of roles) {
+    html += `<option value="${esc(role.id)}" ${role.id === selected ? 'selected' : ''}>@${esc(role.name)}</option>`;
+  }
+  return html;
+}
+
+function roleSelect(path, selected, noneLabel = 'Use default') {
+  return `<select data-path="${esc(path)}">${roleOptions(selected, noneLabel)}</select>`;
+}
+
+function emojiOptions(selected) {
+  const list = [...EMOJI_CHOICES];
+  if (selected && !list.includes(selected)) list.unshift(selected);
+  return list
+    .map((name) => `<option value="${esc(name)}" ${name === selected ? 'selected' : ''}>${esc(emojiLabel(name))}</option>`)
+    .join('');
+}
+
+function emojiSelect(path, selected) {
+  return `<select data-path="${esc(path)}">${emojiOptions(selected)}</select>`;
+}
+
+function colorField(path, label = 'Accent color', help = 'Used for the embed border.') {
+  const value = safeColor(getPath(state.settings, path));
+  return `<div class="field">
+    <label>${esc(label)}</label>
+    <div class="color-row">
+      <span class="swatch"><input type="color" value="${value}" data-path="${esc(path)}" aria-label="${esc(label)}"></span>
+      <input type="text" value="${esc(getPath(state.settings, path) || value)}" data-path="${esc(path)}" maxlength="7" placeholder="#F5A623">
+    </div>
+    ${help ? `<span class="help">${esc(help)}</span>` : ''}
+  </div>`;
+}
+
+function messageColorField() {
+  const value = safeColor(state.message.color);
+  return `<div class="field">
+    <label>Embed color</label>
+    <div class="color-row">
+      <span class="swatch"><input type="color" value="${value}" data-message="color" aria-label="Embed color"></span>
+      <input type="text" value="${esc(state.message.color || value)}" data-message="color" maxlength="7" placeholder="#F5A623">
+    </div>
+  </div>`;
+}
+
+function switchRow(label, help, path) {
+  const on = Boolean(getPath(state.settings, path));
+  return `<div class="switch-row">
+    <div>
+      <strong style="font-size:13px">${esc(label)}</strong>
+      ${help ? `<div class="small muted" style="margin-top:2px">${esc(help)}</div>` : ''}
+    </div>
+    <label class="switch"><input type="checkbox" data-path="${esc(path)}" ${on ? 'checked' : ''}><span></span></label>
+  </div>`;
+}
+
+function inputField(label, path, { placeholder = '', type = 'text', help = '', maxlength = 0 } = {}) {
+  const value = getPath(state.settings, path);
+  return `<div class="field">
+    <label>${esc(label)}</label>
+    <input type="${esc(type)}" data-path="${esc(path)}" value="${esc(value ?? '')}" placeholder="${esc(placeholder)}"${maxlength ? ` maxlength="${maxlength}"` : ''}>
+    ${help ? `<span class="help">${esc(help)}</span>` : ''}
+  </div>`;
+}
+
+function textareaField(label, path, { placeholder = '', rows = 4, help = '', maxlength = 0 } = {}) {
+  const value = getPath(state.settings, path);
+  return `<div class="field">
+    <label>${esc(label)}</label>
+    <textarea data-path="${esc(path)}" rows="${rows}" placeholder="${esc(placeholder)}"${maxlength ? ` maxlength="${maxlength}"` : ''}>${esc(value ?? '')}</textarea>
+    ${help ? `<span class="help">${esc(help)}</span>` : ''}
+  </div>`;
+}
+
+function checkRow(label, help, path) {
+  const on = Boolean(getPath(state.settings, path));
+  return `<label class="check">
+    <input type="checkbox" data-path="${esc(path)}" ${on ? 'checked' : ''}>
+    <span>${esc(label)}${help ? ` <span class="muted small">${esc(help)}</span>` : ''}</span>
+  </label>`;
+}
+
+function selectField(label, path, options, help = '') {
+  const value = getPath(state.settings, path);
+  const html = options
+    .map(([optionValue, optionLabel]) => `<option value="${esc(optionValue)}" ${String(value) === String(optionValue) ? 'selected' : ''}>${esc(optionLabel)}</option>`)
+    .join('');
+  return `<div class="field">
+    <label>${esc(label)}</label>
+    <select data-path="${esc(path)}">${html}</select>
+    ${help ? `<span class="help">${esc(help)}</span>` : ''}
+  </div>`;
+}
+
+function saveButton(section, label = 'Save changes') {
+  return `<button type="button" class="btn btn-primary" data-action="save" data-section="${esc(section)}">${esc(label)}</button>`;
+}
+
+function head(title, subtitle, actions = '') {
+  return `<div class="tab-head">
+    <div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div>
+    <div class="tab-actions">${actions}</div>
+  </div>`;
+}
+
+function demoBanner() {
+  if (!state.data?.demo) return '';
+  return `<div class="security-note" style="margin-bottom:14px">
+    <strong>Demo mode.</strong> Settings are saved in a local demo database and live posting is disabled.
+    Add your Discord token in <code>.env</code> to go live.
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Discord-style preview helpers                                       */
+/* ------------------------------------------------------------------ */
+
+function previewCard(title, body, note = '', { discord = true } = {}) {
+  return `<div class="preview-card">
+    <div class="preview-head"><span>Live preview</span><strong>${esc(title)}</strong></div>
+    <div class="preview-body ${discord ? 'bg-discord' : ''}">${body}</div>
+    ${note ? `<div class="preview-note">${esc(note)}</div>` : ''}
+  </div>`;
+}
+
+function dcMessage(inner, { name = 'Waffle Bot', avatar = '/assets/avatar.png', app = true } = {}) {
+  const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `<div class="dc-msg">
+    <img class="dc-avatar" src="${esc(avatar)}" alt="">
+    <div class="dc-content">
+      <div class="dc-meta">
+        <span class="dc-name">${esc(name)}</span>
+        ${app ? '<span class="dc-app">APP</span>' : ''}
+        <span class="dc-time">Today at ${esc(time)}</span>
+      </div>
+      ${inner}
+    </div>
+  </div>`;
+}
+
+function fieldLine(emoji, label, value) {
+  return `<div class="dc-field">${emojiMarkup(emoji)}<div><strong>${esc(label)}</strong><br>${value}</div></div>`;
+}
+
+function embedOpen(color) {
+  return `<div class="dc-embed" style="border-left-color:${safeColor(color)}">`;
+}
+
+function spacer() {
+  return '<div style="height:14px"></div>';
+}
+
+/* ------------------------------------------------------------------ */
+/* views                                                               */
+/* ------------------------------------------------------------------ */
+
+function overviewView() {
+  const guild = currentGuild() || {};
+  const stats = state.data.stats || {};
+  const setup = state.data.meta?.setup || {};
+  const emojiDone = (setup.emojiCount || 0) >= EMOJI_CHOICES.length;
+
+  const checks = [
+    {
+      done: Boolean(guild.botPresent),
+      title: 'Waffle Bot is in the server',
+      sub: guild.botPresent ? 'Connected and listening for members.' : 'Invite it with the button above.',
+      tab: 'setup',
+      cta: guild.botPresent ? 'View' : 'Fix'
+    },
+    {
+      done: Boolean(setup.adminRole),
+      title: 'Waffle Bot admin role',
+      sub: setup.adminRole ? 'The role exists with every permission.' : 'Run the one-click repair in Setup.',
+      tab: 'setup',
+      cta: setup.adminRole ? 'View' : 'Fix'
+    },
+    {
+      done: emojiDone,
+      title: 'Orange waffle emojis',
+      sub: `${setup.emojiCount || 0} of ${EMOJI_CHOICES.length} uploaded to this server.`,
+      tab: 'setup',
+      cta: emojiDone ? 'View' : 'Fix'
+    },
+    {
+      done: Boolean(setup.commands),
+      title: 'Slash commands registered',
+      sub: setup.commands ? '/giveaway and panel commands are ready.' : 'Repair setup to register them.',
+      tab: 'setup',
+      cta: setup.commands ? 'View' : 'Fix'
+    },
+    {
+      done: Boolean(state.settings.tickets.panelChannelId),
+      title: 'Ticket panel channel',
+      sub: state.settings.tickets.panelChannelId
+        ? `#${channelName(state.settings.tickets.panelChannelId) || 'selected channel'}`
+        : 'Pick where members open tickets.',
+      tab: 'tickets',
+      cta: state.settings.tickets.panelChannelId ? 'Open' : 'Set up'
+    },
+    {
+      done: Boolean(state.settings.welcome.enabled && state.settings.welcome.channelId),
+      title: 'Welcome messages',
+      sub: state.settings.welcome.enabled ? 'Turned on for new members.' : 'Design and enable your welcome.',
+      tab: 'welcome',
+      cta: state.settings.welcome.enabled ? 'Open' : 'Set up'
+    }
+  ];
+  const doneCount = checks.filter((item) => item.done).length;
+  const activeGiveaways = (state.data.giveaways || []).filter((giveaway) => !giveaway.ended).slice(0, 3);
+  const vouches = state.data.recentVouches || [];
+
+  return `${head(
+    `Welcome back, ${userName()}`,
+    'Everything Waffle Bot does is configured right here.',
+    `${guild.botPresent ? '' : inviteButton(guild.id)}<button type="button" class="btn btn-ghost" data-action="tab" data-tab="setup">Setup</button>`
+  )}
+  ${demoBanner()}
+  <div class="hero-card">
+    <img src="/assets/avatar.png" alt="Waffle Bot">
+    <div style="flex:1;min-width:0">
+      <h3>${guild.botPresent ? `Waffle Bot is live in ${esc(guild.name || 'your server')}` : 'Let’s finish setting up Waffle Bot'}</h3>
+      <p>${guild.botPresent ? 'Tickets, giveaways, welcomes, vouches and moderation are ready. Change any detail here and save — no commands needed.' : 'Invite the bot, then use the repair button to create its admin role, upload the orange emojis and register every command automatically.'}</p>
+    </div>
+    <div class="tab-actions">
+      <button type="button" class="btn btn-ghost" data-action="tab" data-tab="tickets">Edit tickets</button>
+      <button type="button" class="btn btn-ghost" data-action="tab" data-tab="setup">Open setup</button>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat"><div class="num">${Number(stats.openTickets || 0)}</div><div class="label">Open tickets</div></div>
+    <div class="stat"><div class="num">${Number(stats.activeGiveaways || 0)}</div><div class="label">Active giveaways</div></div>
+    <div class="stat"><div class="num">${Number(stats.vouches || 0)}</div><div class="label">Vouches</div></div>
+    <div class="stat"><div class="num">${Number(stats.suggestions || 0)}</div><div class="label">Suggestions</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>Setup checklist</h3><span class="hint">${doneCount} of ${checks.length} done</span></div>
+    <div class="checklist">
+      ${checks.map((item) => `<div class="check-item">
+        <div class="check-dot ${item.done ? 'done' : ''}">${item.done ? '✓' : '!'}</div>
+        <div class="grow"><strong>${esc(item.title)}</strong><span>${esc(item.sub)}</span></div>
+        <a class="mini-link" href="#" data-action="tab" data-tab="${esc(item.tab)}">${esc(item.cta)}</a>
+      </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><h3>Active giveaways</h3><a class="mini-link" href="#" data-action="tab" data-tab="giveaways">Manage</a></div>
+      ${activeGiveaways.length ? `<div class="row-list">${activeGiveaways.map(giveawayRow).join('')}</div>` : '<div class="empty">No active giveaways. Run <strong>/giveaway</strong> in Discord to start one.</div>'}
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Recent vouches</h3><a class="mini-link" href="#" data-action="tab" data-tab="vouches">Design</a></div>
+      ${vouches.length ? `<div class="row-list">${vouches.map(vouchRow).join('')}</div>` : '<div class="empty">No vouches yet. Post the vouch panel to get started.</div>'}
+    </div>
+  </div>`;
+}
+
+function giveawayRow(giveaway) {
+  const ended = Boolean(giveaway.ended);
+  return `<div class="list-row">
+    <div class="grow">
+      <div class="title">${esc(giveaway.title || 'Giveaway')} · ${esc(giveaway.prize || '')}</div>
+      <div class="sub">${Number(giveaway.entries || 0)} entries · ${Number(giveaway.winners || 1)} winner${Number(giveaway.winners) === 1 ? '' : 's'} · ${ended ? 'ended' : `ends ${esc(relative(giveaway.ends_at))}`}</div>
+    </div>
+    <div class="tab-actions">
+      ${ended
+        ? `<button type="button" class="btn btn-ghost btn-small" data-action="reroll-gw" data-id="${esc(giveaway.id)}">Reroll</button>`
+        : `<button type="button" class="btn btn-danger btn-small" data-action="end-gw" data-id="${esc(giveaway.id)}">End</button>`}
+    </div>
+  </div>`;
+}
+
+function vouchRow(vouch) {
+  const stars = '⭐'.repeat(Math.min(5, Math.max(0, Number(vouch.rating) || 0)));
+  return `<div class="list-row">
+    <div class="grow">
+      <div class="title">${stars || 'No rating'} · ${esc(truncateText(vouch.message || '', 70))}</div>
+      <div class="sub">Vouch #${esc(vouch.id)}</div>
+    </div>
+  </div>`;
+}
+
+function setupView() {
+  const guild = currentGuild() || {};
+  const setup = state.data.meta?.setup || {};
+  const emojiCount = setup.emojiCount || 0;
+
+  return `${head(
+    'Setup & hosting',
+    'The bot creates its own role, uploads the emojis and registers commands when it joins.',
+    `<button type="button" class="btn btn-ghost" data-action="refresh-data">Refresh</button><button type="button" class="btn btn-primary" data-action="repair">Repair setup</button>`
+  )}
+  ${demoBanner()}
+  <div class="card">
+    <div class="card-head"><h3>Bot status</h3><span class="hint">${guild.botPresent ? 'Connected' : 'Not in this server'}</span></div>
+    <div class="status-grid">
+      ${statusItem(Boolean(guild.botPresent), 'Bot connected', guild.botPresent ? 'Waffle Bot is online.' : 'Invite it to this server.')}
+      ${statusItem(Boolean(setup.adminRole), 'Waffle Bot role', setup.adminRole ? 'Administrator role is ready.' : 'Created on join or with Repair.')}
+      ${statusItem(emojiCount >= EMOJI_CHOICES.length, 'Orange emojis', `${emojiCount} of ${EMOJI_CHOICES.length} uploaded.`)}
+      ${statusItem(Boolean(setup.commands), 'Slash commands', setup.commands ? '/giveaway and panels are ready.' : 'Register with Repair setup.')}
+    </div>
+    <div class="foot-actions" style="margin-top:14px">
+      ${guild.botPresent ? '' : inviteButton(guild.id)}
+      <button type="button" class="btn btn-ghost" data-action="repair">Repair setup</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>Server defaults</h3><span class="hint">Used by tickets and logs</span></div>
+    <div class="grid-2">
+      <div class="field"><label>Staff role</label>${roleSelect('staffRoleId', state.settings.staffRoleId, 'No default role')}</div>
+      <div class="field"><label>Log channel</label>${channelSelect('logChannelId', state.settings.logChannelId, { noneLabel: 'No log channel' })}</div>
+    </div>
+    <span class="help">Ticket transcripts, closed tickets and Wafflepot alerts are sent to the log channel.</span>
+    <div class="foot-actions" style="margin-top:12px">${saveButton('general')}</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>24/7 hosting</h3><span class="badge badge-orange">Free</span></div>
+    <p class="card-sub" style="margin-top:0">Waffle Bot has to run on a computer that stays online. Your own PC can stay off once it is on a free host. Oracle Cloud Always Free and similar free VPS plans work — the <code>README.md</code> in the bot folder has a step-by-step guide that takes about 10 minutes.</p>
+    <div class="code-block">npm install
+npm start</div>
+    <p class="card-sub" style="margin-top:12px">Keep the folder and the <code>data/</code> directory — that is where every setting and giveaway entry is stored.</p>
+    <div class="tab-actions" style="margin-top:12px">
+      <a class="btn btn-ghost" href="${esc(state.config?.supportServer || SUPPORT_FALLBACK)}" target="_blank" rel="noreferrer">Support server</a>
+      <a class="btn btn-ghost" href="/" target="_blank" rel="noreferrer">Open website</a>
+    </div>
+  </div>
+
+  <div class="security-note">
+    <strong>How login works.</strong> The dashboard uses Discord OAuth (username + the servers you can manage).
+    Waffle Bot never asks for your password and never signs into your Discord account.
+    The <strong>Waffle Bot</strong> role has Administrator so it can manage tickets and moderation — never give that role to a person.
+  </div>`;
+}
+
+function statusItem(done, title, sub) {
+  return `<div class="status ${done ? '' : 'bad'}">
+    <div class="ind">${done ? '✓' : '!'}</div>
+    <div><strong>${esc(title)}</strong><span>${esc(sub)}</span></div>
+  </div>`;
+}
+
+function ticketsView() {
+  const tickets = state.settings.tickets;
+  const types = tickets.types || [];
+  if (state.typeIndex >= types.length) state.typeIndex = 0;
+  const index = state.typeIndex;
+  const type = types[index];
+
+  const typeButtons = types
+    .map((entry, i) => `<button type="button" class="type-item ${i === index ? 'active' : ''}" data-action="select-type" data-index="${i}">
+      ${emojiMarkup(entry.emoji)}
+      <span class="tname">${esc(entry.name || `Ticket type ${i + 1}`)}</span>
+      <span class="tcount">${(entry.questions || []).length}q</span>
+    </button>`)
+    .join('');
+
+  const questions = type?.questions || [];
+  const questionRows = questions
+    .map((question, qi) => `<div class="q-row">
+      <span class="q-num">${qi + 1}</span>
+      <input data-path="tickets.types.${index}.questions.${qi}.label" value="${esc(question.label || '')}" placeholder="Question label" maxlength="45">
+      <input data-path="tickets.types.${index}.questions.${qi}.placeholder" value="${esc(question.placeholder || '')}" placeholder="Placeholder / hint" maxlength="100">
+      <select class="q-style" data-path="tickets.types.${index}.questions.${qi}.style">
+        <option value="short" ${question.style !== 'paragraph' ? 'selected' : ''}>Short</option>
+        <option value="paragraph" ${question.style === 'paragraph' ? 'selected' : ''}>Paragraph</option>
+      </select>
+      <label class="q-req"><input type="checkbox" data-path="tickets.types.${index}.questions.${qi}.required" ${question.required ? 'checked' : ''}> Required</label>
+      <div class="q-actions">
+        <button type="button" class="mini-btn" data-action="move-question" data-dir="-1" data-qi="${qi}" ${qi === 0 ? 'disabled' : ''} title="Move up">↑</button>
+        <button type="button" class="mini-btn" data-action="move-question" data-dir="1" data-qi="${qi}" ${qi === questions.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
+        <button type="button" class="mini-btn danger" data-action="del-question" data-qi="${qi}" ${questions.length <= 1 ? 'disabled' : ''} title="Remove question">✕</button>
+      </div>
+    </div>`)
+    .join('');
+
+  return `${head(
+    'Tickets',
+    'Edit the panel, the dropdown types and their question forms. Changes apply to Discord.',
+    `<button type="button" class="btn btn-ghost" data-action="post-panel" data-kind="tickets">Post panel</button>${saveButton('tickets')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Panel</h3><span class="hint">Looks like the ticket screenshot</span></div>
+        ${switchRow('Enable the ticket system', 'Members can open tickets from the dropdown.', 'tickets.enabled')}
+        <div class="grid-2" style="margin-top:12px">
+          <div class="field"><label>Panel channel</label>${channelSelect('tickets.panelChannelId', tickets.panelChannelId, { noneLabel: 'Choose a channel…' })}</div>
+          <div class="field"><label>Title emoji</label>${emojiSelect('tickets.panel.emoji', tickets.panel.emoji)}</div>
+        </div>
+        ${inputField('Panel title', 'tickets.panel.title', { placeholder: 'Tickets', maxlength: 100 })}
+        ${textareaField('Panel description', 'tickets.panel.description', { rows: 7, maxlength: 3000, help: 'Use a line of ──────── for a divider.' })}
+        <div class="grid-2">
+          ${inputField('Dropdown placeholder', 'tickets.panel.selectPlaceholder', { placeholder: 'Choose a ticket type', maxlength: 100 })}
+          <div>${colorField('tickets.panel.color')}</div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Default category</label><select data-path="tickets.categoryId">${categoryOptions(tickets.categoryId)}</select></div>
+          <div class="field"><label>Default staff role</label>${roleSelect('tickets.staffRoleId', tickets.staffRoleId, 'No staff role')}</div>
+        </div>
+        <div class="foot-actions">${saveButton('tickets')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Ticket types</h3>
+          <button type="button" class="btn btn-ghost btn-small" data-action="add-type" ${types.length >= 25 ? 'disabled' : ''}>+ Add type</button>
+        </div>
+        <div class="card-sub">Each type appears in the dropdown with its own popup form. 1 to 30 questions per type.</div>
+        <div class="type-layout">
+          <div class="type-list">${typeButtons || '<div class="empty">No types yet. Add one.</div>'}</div>
+          <div class="type-editor">
+            ${type ? `
+              <div class="type-editor-head">
+                <strong>Edit “${esc(type.name || 'ticket type')}”</strong>
+                <button type="button" class="btn btn-danger btn-small" data-action="del-type" data-index="${index}">Delete type</button>
+              </div>
+              <div class="grid-2">
+                <div class="field"><label>Name</label><input data-path="tickets.types.${index}.name" value="${esc(type.name || '')}" placeholder="General Support" maxlength="80"></div>
+                <div class="field"><label>Emoji</label>${emojiSelect(`tickets.types.${index}.emoji`, type.emoji)}</div>
+              </div>
+              <div class="field"><label>Short description</label><input data-path="tickets.types.${index}.description" value="${esc(type.description || '')}" placeholder="Get help from the Waffle team." maxlength="200"></div>
+              <div class="grid-2">
+                <div class="field"><label>Category</label><select data-path="tickets.types.${index}.categoryId">${categoryOptions(type.categoryId, 'Use default')}</select></div>
+                <div class="field"><label>Staff role</label>${roleSelect(`tickets.types.${index}.staffRoleId`, type.staffRoleId, 'Use default')}</div>
+              </div>
+              <div class="divider"></div>
+              <div class="type-editor-head">
+                <strong>Questions</strong>
+                <div class="tab-actions">
+                  <span class="hint">${questions.length} / 30</span>
+                  <button type="button" class="btn btn-ghost btn-small" data-action="add-question" ${questions.length >= 30 ? 'disabled' : ''}>+ Add question</button>
+                </div>
+              </div>
+              <div class="questions">${questionRows}</div>
+              <div class="help" style="margin-top:8px">Discord shows 5 questions per popup step. The form chains automatically until every question is answered.</div>
+            ` : '<div class="empty">Add a ticket type to start.</div>'}
+          </div>
+        </div>
+        <div class="foot-actions">${saveButton('tickets')}</div>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function categoryOptions(selected, noneLabel = 'Use default') {
+  const categories = metaChannels().filter((channel) => channel.type === 4);
+  let html = `<option value="">${esc(noneLabel)}</option>`;
+  if (selected && !categories.some((category) => category.id === selected)) {
+    html += `<option value="${esc(selected)}" selected>Unknown category</option>`;
+  }
+  for (const category of categories) {
+    html += `<option value="${esc(category.id)}" ${category.id === selected ? 'selected' : ''}>${esc(category.name)}</option>`;
+  }
+  return html;
+}
+
+function welcomeView() {
+  return `${head(
+    'Welcome',
+    'Greet every new member with your own text and colors.',
+    `<button type="button" class="btn btn-ghost" data-action="test-welcome">Test welcome</button>${saveButton('welcome')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Welcome message</h3><span class="hint">Sent when someone joins</span></div>
+        ${switchRow('Send welcome messages', 'Turn this on when the text below is ready.', 'welcome.enabled')}
+        <div class="field" style="margin-top:12px"><label>Welcome channel</label>${channelSelect('welcome.channelId', state.settings.welcome.channelId, { noneLabel: 'Choose a channel…' })}</div>
+        ${textareaField('Message', 'welcome.message', {
+          rows: 5,
+          maxlength: 1500,
+          help: 'Templates: {user}, {username}, {mention}, {server}, {count}, {id}.'
+        })}
+        ${colorField('welcome.color')}
+        <div class="grid-2">
+          ${checkRow('Show an embed', 'Colored card instead of plain text.', 'welcome.embed')}
+          ${checkRow('Show the avatar', 'Adds their profile picture to the embed.', 'welcome.showAvatar')}
+        </div>
+        ${checkRow('Generate welcome card', 'Sends a waffle picture with the avatar, name and member number instead of the embed.', 'welcome.card')}
+        <div class="field" style="margin-top:10px"><label>Card font</label>${fontSelect('welcome.font', state.settings.welcome.font || 'segoe')}<span class="help">15 fonts included. The card is drawn as a PNG and posted in the welcome channel.</span></div>
+        <div class="foot-actions">${saveButton('welcome')}</div>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function giveawaysView() {
+  const giveaways = state.data.giveaways || [];
+  const active = giveaways.filter((giveaway) => !giveaway.ended);
+  const ended = giveaways.filter((giveaway) => giveaway.ended).slice(0, 6);
+
+  return `${head(
+    'Giveaways',
+    'Members create giveaways with /giveaway. Here you control the look and manage entries.',
+    `<button type="button" class="btn btn-ghost" data-action="refresh-data">Refresh</button>${saveButton('giveaways')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Giveaway design</h3><span class="badge badge-orange">/giveaway</span></div>
+        <div class="card-sub">The command asks for the title, prize, winners and end time, then posts this card with a working Enter button.</div>
+        <div class="grid-2">
+          <div>${colorField('giveaways.color')}</div>
+          <div class="field"><label>Title emoji</label>${emojiSelect('giveaways.emoji', state.settings.giveaways.emoji)}</div>
+        </div>
+        <div class="grid-2">
+          ${inputField('Default duration', 'giveaways.defaultDuration', { placeholder: '4d', help: 'm = minutes, h = hours, d = days.' })}
+          <div class="field"><label>Ping role</label>${roleSelect('giveaways.pingRoleId', state.settings.giveaways.pingRoleId, 'Do not ping')}</div>
+        </div>
+        <div class="field"><label>Announcement channel</label>${channelSelect('giveaways.channelId', state.settings.giveaways.channelId, { noneLabel: 'Auto-create 📢︱announcements' })}<span class="help">/giveaway posts here. Leave empty and Waffle Bot creates the channel for you.</span></div>
+        <div class="foot-actions">${saveButton('giveaways')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Active giveaways</h3><span class="hint">${active.length} running</span></div>
+        ${active.length ? `<div class="row-list">${active.map(giveawayRow).join('')}</div>` : '<div class="empty">No active giveaways. Run <strong>/giveaway</strong> in Discord.</div>'}
+      </div>
+
+      ${ended.length ? `<div class="card">
+        <div class="card-head"><h3>Ended</h3><span class="hint">Reroll picks new winners</span></div>
+        <div class="row-list">${ended.map(giveawayRow).join('')}</div>
+      </div>` : ''}
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function vouchesView() {
+  return `${head(
+    'Vouches',
+    'Let buyers show off their experience with your shop.',
+    `<button type="button" class="btn btn-ghost" data-action="post-panel" data-kind="vouches">Post panel</button>${saveButton('vouches')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Vouch panel</h3><span class="hint">Design and behavior</span></div>
+        <div class="card-sub">Members can also use <strong>/vouch</strong>, <strong>/scamvouch</strong>, <strong>/unvouch</strong> and <strong>/check</strong>. Every vouch posts a card with the member's profile picture and a Vouch History button.</div>
+        ${switchRow('Enable vouches', 'Members can leave a vouch with the button or commands.', 'vouches.enabled')}
+        <div class="grid-2" style="margin-top:12px">
+          <div class="field"><label>Vouch messages channel</label>${channelSelect('vouches.channelId', state.settings.vouches.channelId, { noneLabel: 'Choose a channel…' })}</div>
+          <div class="field"><label>Panel channel</label>${channelSelect('vouches.panelChannelId', state.settings.vouches.panelChannelId, { noneLabel: 'Choose a channel…' })}</div>
+        </div>
+        ${inputField('Panel title', 'vouches.title', { placeholder: 'Vouches', maxlength: 100 })}
+        ${textareaField('Description', 'vouches.description', { rows: 5, maxlength: 2000, help: 'Shown under the title on the panel.' })}
+        ${inputField('Button label', 'vouches.buttonLabel', { placeholder: 'Leave a vouch', maxlength: 80 })}
+        ${colorField('vouches.color')}
+        ${checkRow('Ask for a star rating', 'The popup asks for 1–5 stars plus a message.', 'vouches.requireRating')}
+        <div class="foot-actions">${saveButton('vouches')}</div>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function suggestionsView() {
+  return `${head(
+    'Suggestions',
+    'Collect ideas, vote on them and approve or deny as staff.',
+    `<button type="button" class="btn btn-ghost" data-action="post-panel" data-kind="suggestions">Post panel</button>${saveButton('suggestions')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Suggestions</h3><span class="hint">Panel and voting</span></div>
+        ${switchRow('Enable suggestions', 'Members can submit ideas with the button.', 'suggestions.enabled')}
+        ${checkRow('Create a thread for each suggestion', 'Keeps discussion together.', 'suggestions.createThread')}
+        <div class="grid-2" style="margin-top:8px">
+          <div class="field"><label>Suggestion messages channel</label>${channelSelect('suggestions.channelId', state.settings.suggestions.channelId, { noneLabel: 'Choose a channel…' })}</div>
+          <div class="field"><label>Panel channel</label>${channelSelect('suggestions.panelChannelId', state.settings.suggestions.panelChannelId, { noneLabel: 'Choose a channel…' })}</div>
+        </div>
+        ${inputField('Panel title', 'suggestions.panelTitle', { placeholder: 'Suggestions', maxlength: 100 })}
+        ${textareaField('Panel description', 'suggestions.panelDescription', { rows: 4, maxlength: 2000 })}
+        <div class="grid-2">
+          ${inputField('Button label', 'suggestions.buttonLabel', { placeholder: 'Submit a suggestion', maxlength: 80 })}
+          <div class="field"><label>Staff role</label>${roleSelect('suggestions.staffRoleId', state.settings.suggestions.staffRoleId, 'No staff role')}</div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Upvote emoji</label>${emojiSelect('suggestions.upEmoji', state.settings.suggestions.upEmoji)}</div>
+          <div class="field"><label>Downvote emoji</label>${emojiSelect('suggestions.downEmoji', state.settings.suggestions.downEmoji)}</div>
+        </div>
+        ${colorField('suggestions.color')}
+        <div class="foot-actions">${saveButton('suggestions')}</div>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function stickyView() {
+  const stickies = state.settings.stickies || [];
+  const cards = stickies
+    .map((sticky, i) => `<div class="card" style="background:#14161a">
+      <div class="card-head">
+        <h3>Sticky ${i + 1}</h3>
+        <button type="button" class="mini-btn danger" data-action="del-sticky" data-si="${i}" title="Remove sticky">✕</button>
+      </div>
+      <div class="field"><label>Channel</label>${channelSelect(`stickies.${i}.channelId`, sticky.channelId, { noneLabel: 'Choose a channel…' })}</div>
+      <div class="field">
+        <label>Text</label>
+        <textarea data-path="stickies.${i}.content" rows="6" maxlength="2000" placeholder="Rules, links, anything that must stay at the bottom of the channel.">${esc(sticky.content || '')}</textarea>
+      </div>
+    </div>`)
+    .join('');
+
+  return `${head(
+    'Sticky notes',
+    'A message that reposts itself at the bottom of a channel.',
+    `<button type="button" class="btn btn-ghost" data-action="post-stickies">Post now</button>${saveButton('stickies')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Channels with a sticky</h3>
+          <button type="button" class="btn btn-ghost btn-small" data-action="add-sticky" ${stickies.length >= 10 ? 'disabled' : ''}>+ Add sticky</button>
+        </div>
+        <div class="card-sub">Whenever someone talks in the channel, Waffle Bot removes the old note and posts it again. Up to 10 channels.</div>
+        ${cards || '<div class="empty">No sticky notes yet. Add one and pick a channel.</div>'}
+        <div class="foot-actions">${saveButton('stickies')}</div>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function honeypotView() {
+  return `${head(
+    'Wafflepot',
+    'A trap channel that instantly catches rule breakers.',
+    `<button type="button" class="btn btn-ghost" data-action="post-panel" data-kind="wafflepot">Post panel</button>${saveButton('honeypot')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Wafflepot channel</h3><span class="hint">Delete + punish</span></div>
+        <div class="card-sub">Leave the channel empty and Waffle Bot creates <strong>🧇︱wafflepot</strong> with a warning panel showing the kick counter.</div>
+        ${switchRow('Enable the Wafflepot', 'Any message in this channel is treated as a trap.', 'honeypot.enabled')}
+        <div class="grid-2" style="margin-top:12px">
+          <div class="field"><label>Wafflepot channel</label>${channelSelect('honeypot.channelId', state.settings.honeypot.channelId, { noneLabel: 'Auto-create 🧇︱wafflepot' })}</div>
+          <div class="field"><label>Alert log channel</label>${channelSelect('honeypot.logChannelId', state.settings.honeypot.logChannelId, { noneLabel: 'Use server log channel' })}</div>
+        </div>
+        ${selectField('Action', 'honeypot.action', [
+          ['timeout', 'Timeout the member'],
+          ['kick', 'Kick the member'],
+          ['ban', 'Ban the member'],
+          ['none', 'Only delete the message']
+        ])}
+        ${inputField('Timeout length (minutes)', 'honeypot.timeoutMinutes', { type: 'number', placeholder: '1440', help: '1440 = 24 hours. Used only with the Timeout action.' })}
+        <div class="foot-actions">${saveButton('honeypot')}</div>
+      </div>
+      <div class="security-note">The panel warns "DO NOT SEND MESSAGES IN THIS CHANNEL" and counts every kick. Waffle Bot stays quiet in the channel so trolls do not notice the trap.</div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function donutstatsView() {
+  return `${head(
+    'DonutStats',
+    'A read-only channel where members check DonutSMP stats.',
+    `<button type="button" class="btn btn-ghost" data-action="post-panel" data-kind="donutstats">Post panel</button>${saveButton('donutstats')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>DonutStats channel</h3><span class="hint">1 minute slowmode</span></div>
+        <div class="card-sub">Only <strong>/donutstats player:&lt;name&gt;</strong> works in this channel. Normal messages and images are deleted automatically. Leave the channel empty and Waffle Bot creates <strong>📊︱donutstats</strong> with the right permissions.</div>
+        ${switchRow('Enable DonutStats', 'Members can search stats in the channel.', 'donutstats.enabled')}
+        <div class="field" style="margin-top:12px"><label>DonutStats channel</label>${channelSelect('donutstats.channelId', state.settings.donutstats.channelId, { noneLabel: 'Auto-create 📊︱donutstats' })}</div>
+        <div class="foot-actions">${saveButton('donutstats')}</div>
+      </div>
+      <div class="security-note">Powered by <strong>donutstats.ink</strong>. The card shows balance, playtime, kills and deaths.</div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function prefixView() {
+  const px = state.settings.prefix?.value || '>';
+  const commands = [
+    { key: 'stick', usage: 'stick <text>', desc: 'Sets the sticky note in this channel. Staff only.' },
+    { key: 'vouch', usage: 'vouch @user [1-5] [reason]', desc: 'Leaves a vouch. The rating and reason are optional.' },
+    { key: 'scamvouch', usage: 'scamvouch @user [reason]', desc: 'Posts a scam vouch.' },
+    { key: 'unvouch', usage: 'unvouch @user', desc: 'Removes your vouch for that member.' },
+    { key: 'check', usage: 'check [@user]', desc: 'Shows the trust card with vouch and scam counts.' },
+    { key: 'giveaway', usage: 'giveaway <title> | [prize] | [winners] | [4d]', desc: 'Starts a giveaway with the Enter button. Extra parts are optional.' },
+    { key: 'stats', usage: 'stats <ign>', desc: 'Shows the DonutSMP card for that username.' },
+    { key: 'prefix', usage: 'prefix', desc: 'Replies with the current prefix.' },
+    { key: 'waffle', usage: 'waffle', desc: 'Dashboard and support links.' },
+    { key: 'help', usage: 'help', desc: 'Lists every command that is turned on.' }
+  ];
+
+  const row = (command) => {
+    const on = state.settings.prefix?.commands?.[command.key] !== false;
+    return `<div class="switch-row">
+      <div style="min-width:0">
+        <code style="font-size:12px">${esc(px + command.usage)}</code>
+        <div class="small muted" style="margin-top:2px">${esc(command.desc)}</div>
+      </div>
+      <label class="switch"><input type="checkbox" data-path="prefix.commands.${command.key}" ${on ? 'checked' : ''}><span></span></label>
+    </div>`;
+  };
+
+  return `${head(
+    'Prefix commands',
+    'Members can type a short command instead of using slash commands.',
+    saveButton('prefix')
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Prefix</h3><span class="badge badge-orange">${esc(px)}help</span></div>
+        <div class="card-sub">Every message that starts with the prefix is read by the bot. Slash commands keep working at the same time.</div>
+        ${switchRow('Enable prefix commands', 'Turn every command below on or off together.', 'prefix.enabled')}
+        <div class="grid-2" style="margin-top:12px">
+          ${inputField('Prefix', 'prefix.value', { placeholder: '>', maxlength: 3, help: '1–3 symbols only, like > ! . ? or $' })}
+          <div class="field"><label>Example</label><input value="${esc(px)}help" readonly></div>
+        </div>
+        <div class="foot-actions">${saveButton('prefix')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Commands</h3><span class="hint">Toggle any of them</span></div>
+        <div class="card-sub">These use the prefix above, so changing it updates every command at once.</div>
+        ${commands.map(row).join('')}
+        <div class="foot-actions">${saveButton('prefix')}</div>
+      </div>
+
+      <div class="security-note">Prefix commands need the <strong>Message Content</strong> intent, which the deploy script already switches on. Giveaways need Manage Server, stickies need Manage Channels or a staff role.</div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function prefixPreview() {
+  const px = state.settings.prefix?.value || '>';
+  const body = `${dcMessage(
+    `<div class="dc-text"><strong>${esc(px)}stick Be nice to each other.</strong></div>`,
+    { name: 'Member', app: false }
+  )}
+    ${dcMessage(
+      `<div class="dc-text"><strong>Stickied Message:</strong><br><br>Be nice to each other.</div>`
+    )}`;
+  return previewCard('Prefix commands', body, `Messages that start with "${px}" become bot commands.`);
+}
+
+function moderationView() {
+  const m = state.settings.moderation;
+  const ladder = `3 → ${m.escalation.step1Minutes} min, 6 → ${m.escalation.step2Minutes} min, 9 → ${m.escalation.step3Minutes} min, 12 → ${m.escalation.step4Minutes} min, ${m.escalation.banAt} → permanent ban`;
+  const wordArea = (label, path, list, help) => `<div class="field">
+    <label>${esc(label)}</label>
+    <textarea data-path="${esc(path)}" rows="6" maxlength="6000" placeholder="One word per line">${esc((Array.isArray(list) ? list : []).join('\n'))}</textarea>
+    <span class="help">${esc(help)}</span>
+  </div>`;
+
+  return `${head(
+    'Moderation',
+    'Swear filter, slurs, anti-spam and the automatic warning ladder.',
+    saveButton('moderation')
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Word filter</h3><span class="hint">Deletes + warns</span></div>
+        ${switchRow('Enable moderation', 'Swear filter, slur filter and anti-spam all run automatically.', 'moderation.enabled')}
+        <div class="grid-2" style="margin-top:12px">
+          ${checkRow('Swear words', 'Block common profanity.', 'moderation.filterSwears')}
+          ${checkRow('Slurs and hate words', 'Block slurs. They use the same warning ladder.', 'moderation.filterSlurs')}
+        </div>
+        <div class="field" style="margin-top:10px"><label>Moderation log channel</label>${channelSelect('moderation.logChannelId', m.logChannelId, { noneLabel: 'Use server log channel' })}</div>
+        ${wordArea('Swear words', 'moderation.swearWords', m.swearWords, 'One word or phrase per line. Matching ignores capitals and simple leetspeak like f4ck.')}
+        ${wordArea('Slurs and hate words', 'moderation.slurs', m.slurs, 'One word per line. Keep this list accurate so normal words are not blocked.')}
+        <div class="foot-actions">${saveButton('moderation')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Warning ladder</h3><span class="hint">Automatic</span></div>
+        <div class="card-sub">Warnings 1 and 2 only remove the message. From warning 3 the punishments below apply. The 15th warning is a permanent ban by default.</div>
+        <div class="grid-2">
+          ${inputField('Warning 3 mute (minutes)', 'moderation.escalation.step1Minutes', { type: 'number' })}
+          ${inputField('Warning 6 mute (minutes)', 'moderation.escalation.step2Minutes', { type: 'number' })}
+          ${inputField('Warning 9 mute (minutes)', 'moderation.escalation.step3Minutes', { type: 'number' })}
+          ${inputField('Warning 12 mute (minutes)', 'moderation.escalation.step4Minutes', { type: 'number' })}
+        </div>
+        ${inputField('Ban at this many warnings', 'moderation.escalation.banAt', { type: 'number', help: '15 = permanent ban on the 15th warning.' })}
+        <div class="security-note">Current ladder: ${esc(ladder)}. All mute values are minutes (1440 = 1 day, 10080 = 1 week).</div>
+        <div class="foot-actions">${saveButton('moderation')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Anti-spam</h3><span class="hint">Flood protection</span></div>
+        ${switchRow('Enable anti-spam', 'Deletes floods, repeated messages and mass mentions.', 'moderation.antiSpam')}
+        <div class="grid-2" style="margin-top:12px">
+          ${inputField('Messages in the window', 'moderation.spamMaxMessages', { type: 'number' })}
+          ${inputField('Window (seconds)', 'moderation.spamWindowSeconds', { type: 'number' })}
+          ${inputField('Spam warnings before mute', 'moderation.spamWarnings', { type: 'number' })}
+          ${inputField('Mute length (minutes)', 'moderation.spamMuteMinutes', { type: 'number' })}
+        </div>
+        <span class="help">The first spam warnings only delete the message. After the set number of spam warnings the member is muted for the fixed length, and every later burst is the same length — it never stacks.</span>
+        <div class="foot-actions">${saveButton('moderation')}</div>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function moderationPreview() {
+  const m = state.settings.moderation;
+  const first = `You are muted for <strong>${m.escalation.step1Minutes} minutes</strong>`;
+  const body = `<div class="dc-text">⚠️ @member that message contained a blocked word and was removed. Warning <strong>3</strong>. ${first}.</div>
+    <div class="dc-footer">Automatic punishment · next: 6 warnings → ${m.escalation.step2Minutes} min</div>`;
+  return previewCard(
+    'Warning message',
+    dcMessage(body),
+    `Ladder: 3 → ${m.escalation.step1Minutes}m · 6 → ${m.escalation.step2Minutes}m · 9 → ${m.escalation.step3Minutes}m · 12 → ${m.escalation.step4Minutes}m · ${m.escalation.banAt} → ban`
+  );
+}
+
+function auditRow(entry) {
+  const icons = {
+    'member-join': '📥',
+    'member-leave': '📤',
+    'member-kick': '👢',
+    'member-update': '👤',
+    'message-delete': '🧹',
+    'message-update': '✏️',
+    'channel-create': '📁',
+    'channel-delete': '🗑️',
+    'channel-update': '✏️',
+    'role-create': '🎭',
+    'role-delete': '🎭',
+    'role-update': '🎭',
+    'ban-add': '🔨',
+    'ban-remove': '♻️',
+    'moderation-swear': '🚫',
+    'moderation-spam': '⏱️',
+    command: '⌨️',
+    'server-update': '🛠️'
+  };
+  return `<div class="audit-row">
+    <span class="audit-icon">${icons[entry.kind] || '•'}</span>
+    <div class="audit-main">
+      <div class="audit-summary">${esc(entry.summary)}</div>
+      <div class="audit-meta">${esc(entry.kind)} · ${esc(timeAgo(entry.created_at))}</div>
+    </div>
+  </div>`;
+}
+
+function logsView() {
+  const l = state.settings.logging;
+  const audit = state.data.audit || [];
+  return `${head(
+    'Logs',
+    'Every server change is recorded here and posted to your log channel.',
+    `<button type="button" class="btn btn-ghost" data-action="refresh-logs">Refresh</button>${saveButton('logging')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Logging</h3><span class="hint">Message contents are never stored</span></div>
+        ${switchRow('Enable logging', 'Record server events in the log channel and here.', 'logging.enabled')}
+        <div class="field" style="margin-top:12px"><label>Log channel</label>${channelSelect('logging.channelId', l.channelId, { noneLabel: 'Use server log channel' })}</div>
+        <div class="grid-2">
+          ${checkRow('Channels', 'Created, deleted, renamed, slowmode and category changes.', 'logging.channels')}
+          ${checkRow('Members', 'Joins, leaves, kicks, nicknames, usernames, profile pictures, roles and timeouts.', 'logging.members')}
+          ${checkRow('Messages', 'Deleted and edited messages. The words are never logged.', 'logging.messages')}
+          ${checkRow('Roles', 'Created, deleted and updated roles.', 'logging.roles')}
+          ${checkRow('Moderation', 'Bans, mutes, warnings and filter actions.', 'logging.moderation')}
+          ${checkRow('Commands', 'Every slash command used.', 'logging.commands')}
+          ${checkRow('Server', 'Server name and icon changes.', 'logging.server')}
+        </div>
+        <div class="foot-actions">${saveButton('logging')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Recent activity</h3><span class="hint">${audit.length} entries</span></div>
+        ${audit.length ? `<div class="audit-list">${audit.map(auditRow).join('')}</div>` : '<div class="empty">No activity yet. Events appear here as they happen.</div>'}
+      </div>
+    </div>
+  </div>`;
+}
+
+function staffView() {
+  const s = state.settings.staff;
+  const roleFields = [0, 1, 2]
+    .map(
+      (index) => `<div class="field"><label>Staff role ${index + 1}</label><select data-path="staff.roleIds.${index}">${roleOptions(s.roleIds[index] || '', 'No role')}</select></div>`
+    )
+    .join('');
+  return `${head('Staff', 'Staff-only channels, roles and the staff ticket pipeline.', saveButton('staff'))}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Staff channels</h3><span class="hint">Only staff can see them</span></div>
+        <div class="card-sub">Staff chat, announcements and media are hidden from normal members. The server generator creates them with the right permissions in one click.</div>
+        <div class="grid-2">
+          <div class="field"><label>Staff chat</label>${channelSelect('staff.chatChannelId', s.chatChannelId, { noneLabel: 'Not set' })}</div>
+          <div class="field"><label>Staff announcements</label>${channelSelect('staff.announcementsChannelId', s.announcementsChannelId, { noneLabel: 'Not set' })}</div>
+          <div class="field"><label>Staff media</label>${channelSelect('staff.mediaChannelId', s.mediaChannelId, { noneLabel: 'Not set' })}</div>
+          <div class="field"><label>Staff logs</label>${channelSelect('staff.logsChannelId', s.logsChannelId, { noneLabel: 'Not set' })}</div>
+        </div>
+        <div class="foot-actions">${saveButton('staff')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Staff roles</h3><span class="hint">Grants staff access</span></div>
+        <div class="grid-2">${roleFields}</div>
+        <span class="help">Members with these roles can see staff channels and check other members' warnings. Staff with Manage Messages are never filtered.</span>
+        <div class="foot-actions">${saveButton('staff')}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Staff tickets</h3><span class="hint">🟢 open · 🟠 claimed · 🔴 closed</span></div>
+        <div class="field"><label>Ticket category</label><select data-path="staff.ticketCategoryId">${categoryOptions(s.ticketCategoryId, 'Use the default category')}</select></div>
+        <span class="help">Ticket channels are renamed automatically: 🟢︱open-ticket-#, 🟠︱claimed-ticket-# and 🔴︱closed-ticket-#.</span>
+        <div class="foot-actions">${saveButton('staff')}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function generatorView() {
+  const channelCount = GENERATOR_PLAN.categories.reduce((sum, category) => sum + category.channels.length, 0);
+  const categories = GENERATOR_PLAN.categories
+    .map(
+      (category) => `<div class="gen-cat">
+        <strong>${esc(category.name)}</strong>
+        <div class="gen-channels">${
+          category.channels.length
+            ? category.channels
+                .map(
+                  ([channel, access]) =>
+                    `<span class="gen-chip gen-${access}" title="${esc(ACCESS_LABELS[access] || access)}">${esc(channel)}</span>`
+                )
+                .join('')
+            : '<span class="gen-chip">Ticket channels created per ticket</span>'
+        }</div>
+      </div>`
+    )
+    .join('');
+  const roles = GENERATOR_PLAN.roles.map((role) => `<span class="gen-role">${esc(role)}</span>`).join('');
+
+  return `${head('Server generator', 'Replace every channel and role with the preset setup from your screenshots.', '')}
+  ${demoBanner()}
+  <div class="card danger-card">
+    <div class="card-head"><h3>This deletes everything first</h3><span class="badge badge-red">Destructive</span></div>
+    <p class="card-sub" style="margin-top:0">Waffle Bot will <strong>delete every channel and every role it can manage</strong>, then recreate the categories, channels and roles below with their permissions and settings already applied. Message history in deleted channels cannot be recovered. Roles above Waffle Bot's highest role are skipped.</p>
+    <div class="legend-row">
+      <span class="gen-chip gen-read">read-only</span>
+      <span class="gen-chip gen-chat">chat</span>
+      <span class="gen-chip gen-media">chat + files</span>
+      <span class="gen-chip gen-staff">staff only</span>
+    </div>
+    <div class="field"><label>Type <code>DELETE-ALL</code> to confirm</label><input id="gen-confirm" autocomplete="off" placeholder="DELETE-ALL" maxlength="20"></div>
+    <div class="foot-actions"><button type="button" class="btn btn-danger" data-action="generate-server">Delete everything and generate</button></div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><h3>Channels (${channelCount})</h3><span class="hint">${GENERATOR_PLAN.categories.length} categories</span></div>
+      <div class="gen-list">${categories}</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Roles (${GENERATOR_PLAN.roles.length})</h3><span class="hint">Presets applied</span></div>
+      <div class="gen-roles">${roles}</div>
+      <span class="help">Owner and the admin roles get Administrator, moderators get message management, ping roles are mentionable, and everyone who joins automatically gets the Member role.</span>
+    </div>
+  </div>`;
+}
+
+function notifierView() {
+  const notifier = state.settings.notifier;
+  const roles = notifier.roles || [];
+  const rows = roles
+    .map((entry, i) => `<div class="role-editor">
+      <input data-path="notifier.roles.${i}.label" value="${esc(entry.label || '')}" placeholder="Button label" maxlength="80">
+      <select data-path="notifier.roles.${i}.roleId">${roleOptions(entry.roleId, 'Choose role')}</select>
+      <select data-path="notifier.roles.${i}.emoji">${emojiOptions(entry.emoji)}</select>
+      <button type="button" class="mini-btn danger" data-action="del-role" data-ri="${i}" title="Remove role">✕</button>
+    </div>`)
+    .join('');
+
+  return `${head(
+    'Notifier',
+    'Let members opt into ping roles with one click.',
+    `<button type="button" class="btn btn-ghost" data-action="post-panel" data-kind="notifier">Post panel</button>${saveButton('notifier')}`
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Notification roles</h3><span class="hint">Up to 5 buttons</span></div>
+        ${switchRow('Enable the notifier', 'Members can add and remove roles with buttons.', 'notifier.enabled')}
+        <div class="grid-2" style="margin-top:12px">
+          <div class="field"><label>Panel channel</label>${channelSelect('notifier.channelId', notifier.channelId, { noneLabel: 'Choose a channel…' })}</div>
+          <div>${colorField('notifier.color')}</div>
+        </div>
+        ${inputField('Panel title', 'notifier.title', { placeholder: 'Notification Roles', maxlength: 100 })}
+        ${textareaField('Description', 'notifier.description', { rows: 4, maxlength: 2000 })}
+        <div class="type-editor-head" style="margin-top:6px">
+          <strong>Buttons</strong>
+          <button type="button" class="btn btn-ghost btn-small" data-action="add-role" ${roles.length >= 5 ? 'disabled' : ''}>+ Add role</button>
+        </div>
+        <div class="row-list">${rows || '<div class="empty">Add a role to create the first button.</div>'}</div>
+        <div class="foot-actions" style="margin-top:12px">${saveButton('notifier')}</div>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function messagesView() {
+  const message = state.message;
+  return `${head(
+    'Messages',
+    'Send announcements as Waffle Bot or with a custom webhook name and avatar.',
+    '<span class="badge badge-blue">Webhook</span>'
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>New message</h3><span class="hint">Goes straight to Discord</span></div>
+        <div class="field"><label>Channel</label><select data-message="channelId">${channelOptions(message.channelId, { noneLabel: 'Choose a channel…' })}</select></div>
+        <div class="field">
+          <label>Message</label>
+          <textarea data-message="content" rows="4" maxlength="2000" placeholder="Hey @everyone, the new drop is live!">${esc(message.content)}</textarea>
+        </div>
+        <div class="switch-row">
+          <div><strong style="font-size:13px">Attach an embed</strong><div class="small muted" style="margin-top:2px">A colored card under your message.</div></div>
+          <label class="switch"><input type="checkbox" data-message="embedEnabled" ${message.embedEnabled ? 'checked' : ''}><span></span></label>
+        </div>
+        ${message.embedEnabled ? `
+          <div class="field" style="margin-top:12px"><label>Embed title</label><input type="text" data-message="title" value="${esc(message.title)}" maxlength="256" placeholder="Big news"></div>
+          <div class="field"><label>Embed description</label><textarea data-message="description" rows="4" maxlength="4000" placeholder="Everything you want to say.">${esc(message.description)}</textarea></div>
+          ${messageColorField()}
+        ` : ''}
+        <div class="grid-2">
+          <div class="field"><label>Webhook name</label><input type="text" data-message="username" value="${esc(message.username)}" maxlength="80" placeholder="Waffle Bot"></div>
+          <div class="field"><label>Webhook avatar URL</label><input type="text" data-message="avatarUrl" value="${esc(message.avatarUrl)}" maxlength="400" placeholder="https://..."></div>
+        </div>
+        <span class="help" style="display:block;font-size:11.5px;color:var(--muted-2);line-height:1.45">Leave the name and avatar empty to send as Waffle Bot. A custom identity uses a Discord webhook and needs Manage Webhooks.</span>
+        <div class="foot-actions" style="margin-top:12px">
+          <button type="button" class="btn btn-primary" data-action="send-message">Send message</button>
+        </div>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* previews                                                            */
+/* ------------------------------------------------------------------ */
+
+function ticketsPreview() {
+  const tickets = state.settings.tickets;
+  const panel = tickets.panel;
+  const types = (tickets.types || []).slice(0, 25);
+  const shown = types.slice(0, 6);
+  const selected = tickets.types[state.typeIndex] || tickets.types[0];
+
+  const options = shown
+    .map((type) => `<div class="dc-option">
+      ${emojiMarkup(type.emoji)}
+      <div>
+        <div class="oname">${esc(type.name || 'Ticket type')}</div>
+        ${type.description ? `<div class="odesc">${esc(type.description)}</div>` : ''}
+      </div>
+    </div>`)
+    .join('');
+
+  const panelBody = `${embedOpen(panel.color)}
+    <div class="dc-embed-title">${emojiMarkup(panel.emoji, 'big')} ${esc(panel.title || 'Tickets')}</div>
+    <div class="dc-embed-desc">${md(panel.description)}</div>
+    <div class="dc-select"><span>${esc(panel.selectPlaceholder || 'Choose a ticket type')}</span><span class="arrow">▼</span></div>
+    <div class="dc-options">${options}${types.length > shown.length ? `<div class="dc-option"><span class="odesc">+ ${types.length - shown.length} more…</span></div>` : ''}</div>
+  </div>`;
+
+  const modal = ticketModalPreview(selected);
+
+  return `${previewCard('Ticket panel', dcMessage(panelBody), 'Post the panel when you are happy. The dropdown opens each type’s form.')}
+  ${spacer()}
+  ${previewCard(selected ? `Form — ${selected.name}` : 'Ticket form', modal, 'After submitting, the member sees: Ticket created: #<type> and lands in the new channel.')}`;
+}
+
+function ticketModalPreview(type) {
+  if (!type) return '<div class="empty">Add a ticket type to preview its form.</div>';
+  const questions = type.questions || [];
+  const pages = Math.max(1, Math.ceil(questions.length / 5));
+  const progress = Array.from({ length: Math.min(pages, 6) }, (_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('');
+  const fields = questions
+    .slice(0, 5)
+    .map((question) => `<div class="dc-modal-label">${esc(question.label || 'Question')}${question.required ? ' <span class="req">*</span>' : ''}</div>
+      <div class="dc-modal-input ${question.style === 'paragraph' ? 'area' : ''}">${esc(question.placeholder || '')}</div>`)
+    .join('');
+
+  return `<div class="dc-modal">
+    <div class="dc-modal-head">
+      <strong>${emojiMarkup(type.emoji, 'big')} ${esc(type.name || 'Ticket')}</strong>
+      <span style="color:#949ba4">✕</span>
+    </div>
+    <div class="dc-progress">${progress}</div>
+    ${fields || '<div class="dc-modal-input area">Tell us what you need</div>'}
+    <div class="dc-modal-actions"><span class="dc-btn">Cancel</span><span class="dc-btn blurple">Create Ticket</span></div>
+    <div class="dc-reply-note">${questions.length > 5 ? `Page 1 of ${pages} · 5 questions per step` : `${questions.length} question${questions.length === 1 ? '' : 's'}`}</div>
+  </div>`;
+}
+
+function welcomePreview() {
+  const config = state.settings.welcome;
+  const guild = currentGuild();
+  const server = guild?.name || 'your server';
+  const count = guild?.memberCount ?? 0;
+  const name = userName();
+  const id = state.user?.id || '0';
+  const replace = (text) => String(text || '')
+    .replace(/\{user\}/g, `**${name}**`)
+    .replace(/\{username\}/g, name)
+    .replace(/\{mention\}/g, `@${name}`)
+    .replace(/\{server\}/g, server)
+    .replace(/\{count\}/g, String(count))
+    .replace(/\{id\}/g, id)
+    .replace(/<#(\d+)>/g, (_, channelId) => `#${channelName(channelId) || channelId}`)
+    .replace(/<@&(\d+)>/g, (_, roleId) => `@${roleName(roleId) || 'role'}`)
+    .replace(/<@(\d+)>/g, `@${name}`);
+
+  if (config.card) {
+    const family = (FONTS.find(([id]) => id === config.font) || FONTS[0])[2];
+    const card = `<div class="dc-welcome-card" style="font-family:'${esc(family)}',sans-serif">
+      <img src="/assets/avatar.png" alt="">
+      <div class="wc-welcome">Welcome</div>
+      <div class="wc-name">${esc(name)}</div>
+      <div class="wc-count">member #${esc(count)}</div>
+    </div>`;
+    return previewCard(
+      'Welcome card',
+      dcMessage(`<div class="dc-text">@${esc(name)}</div>${card}`),
+      `Generated PNG with the waffle background (${(FONTS.find(([id]) => id === config.font) || FONTS[0])[1]} font).`
+    );
+  }
+
+  if (!config.embed) {
+    return previewCard('Welcome message', dcMessage(`<div class="dc-text">${md(replace(config.message))}</div>`), 'Plain message mode.');
+  }
+
+  const avatar = config.showAvatar
+    ? '<img src="/assets/avatar.png" alt="" style="width:52px;height:52px;border-radius:50%;float:right;margin-left:10px">'
+    : '';
+
+  return previewCard(
+    'Welcome message',
+    dcMessage(`<div class="dc-text">@${esc(name)}</div>
+      ${embedOpen(config.color)}
+        ${avatar}
+        <div class="dc-embed-desc">${md(replace(config.message))}</div>
+        <div class="dc-footer">${esc(server)}</div>
+      </div>`),
+    'The member is mentioned so they get a notification.'
+  );
+}
+
+function giveawayPreview() {
+  const config = state.settings.giveaways;
+  const list = state.data?.giveaways || [];
+  const active = list.find((giveaway) => !giveaway.ended);
+  const sample = {
+    prize: active?.prize || '250M | 50M Each',
+    winners: active?.winners || 1,
+    entries: active?.entries || 474,
+    duration: config.defaultDuration || '12h'
+  };
+
+  const endedBody = `${embedOpen(config.color)}
+      <div class="dc-embed-title">${esc(sample.prize)}</div>
+      <div class="dc-embed-desc"><strong>Giveaway ended</strong></div>
+    ${fieldLine('waffle_users', 'Winners', `<strong>@${esc(userName())}</strong>`)}
+    ${fieldLine('waffle_clock', 'Duration', `${esc(sample.duration)} 👀`)}
+    ${fieldLine('waffle_pin', 'Entries', `<strong>${Number(sample.entries)}</strong>`)}
+    <div class="dc-footer">Ended 11 hours ago • ${Number(sample.entries)} entries<br>Hosted by ${esc(userName())}</div>
+  </div>
+  <div class="dc-buttons"><span class="dc-btn green">Enter</span></div>`;
+
+  const winnersBody = `<div class="dc-text">✨ Congratulations @${esc(userName())} ! You won <strong>${esc(sample.prize)}</strong>.<br>Press 🎁 <strong>Claim Prize</strong> below to open your claim ticket — only the winner can use it.</div>
+    <div class="dc-buttons"><span class="dc-btn green">${emojiMarkup('waffle_gift')} Claim Prize</span></div>`;
+
+  return `${previewCard('Giveaway ended', dcMessage(endedBody), 'Bold "Giveaway ended", the prize as the title, winners, duration and entries.')}
+  ${spacer()}
+  ${previewCard('Winner announcement', dcMessage(winnersBody), 'The winner gets a Claim Prize button that opens a private ticket.')}`;
+}
+
+function vouchesPreview() {
+  const config = state.settings.vouches;
+  const panelBody = `${embedOpen(config.color)}
+      <div class="dc-embed-title">${emojiMarkup('waffle_heart', 'big')} ${esc(config.title || 'Vouches')}</div>
+      <div class="dc-embed-desc">${md(config.description)}</div>
+      <div class="dc-buttons"><span class="dc-btn blurple">${emojiMarkup('waffle_heart')} ${esc(config.buttonLabel || 'Leave a vouch')}</span></div>
+    </div>`;
+
+  const target = 'RealYoxR1P';
+  const vouchBody = `<div class="dc-embed" style="border-left-color:#57f287">
+      <img src="/assets/avatar.png" alt="" style="width:54px;height:54px;border-radius:50%;float:right;margin-left:10px">
+      <div class="dc-embed-title">✅ Vouch Submitted</div>
+      <div class="dc-embed-desc"><strong>Vouched for ${esc(target)}</strong> — they now have <strong>12</strong> vouches.<br><br>&gt; Fast delivery, super friendly. Would buy again.</div>
+      <div class="dc-footer">Vouch #12 • ${esc(currentGuild()?.name || 'server')}</div>
+    </div>
+    <div class="dc-buttons">
+      <span class="dc-btn blurple">Vote on Top.gg</span>
+      <span class="dc-btn">Vouch History</span>
+    </div>`;
+
+  const trustBody = `<div class="dc-welcome-card">
+      <img src="/assets/avatar.png" alt="">
+      <div class="wc-welcome" style="font-size:20px;letter-spacing:2px">TRUST</div>
+      <div class="wc-welcome">100%</div>
+      <div class="wc-name">Trusted</div>
+      <div class="wc-count">${esc(target)} • 12 vouches • 0 scam vouches</div>
+      <div class="wc-bar"><span style="width:100%"></span></div>
+    </div>`;
+
+  return `${previewCard('Vouch panel', dcMessage(panelBody), 'Post this in your vouches channel.')}
+  ${spacer()}
+  ${previewCard('Vouch card', dcMessage(vouchBody), 'The member you vouched appears on the right with Vote and Vouch History buttons.')}
+  ${spacer()}
+  ${previewCard('Trust card (/check)', dcMessage(trustBody), '100% when there are no scam vouches. The bar drops with every scam vouch.')}`;
+}
+
+function suggestionsPreview() {
+  const config = state.settings.suggestions;
+  const panelBody = `${embedOpen(config.color)}
+      <div class="dc-embed-title">${emojiMarkup('waffle_sparkles', 'big')} ${esc(config.panelTitle || 'Suggestions')}</div>
+      <div class="dc-embed-desc">${md(config.panelDescription)}</div>
+      <div class="dc-buttons"><span class="dc-btn blurple">${emojiMarkup('waffle_sparkles')} ${esc(config.buttonLabel || 'Submit a suggestion')}</span></div>
+    </div>`;
+
+  const sampleBody = `${embedOpen(config.color)}
+      <div class="dc-embed-title">Suggestion #1</div>
+      <div class="dc-embed-desc">Add a late-night giveaway every Friday.</div>
+      ${fieldLine('waffle_check', 'Status', 'Pending review')}
+      ${fieldLine(config.upEmoji, 'Votes', `${emojiMarkup(config.upEmoji)} 12 • ${emojiMarkup(config.downEmoji)} 2`)}
+      <div class="dc-buttons">
+        <span class="dc-btn green">${emojiMarkup(config.upEmoji)} Upvote (12)</span>
+        <span class="dc-btn red">${emojiMarkup(config.downEmoji)} Downvote (2)</span>
+        <span class="dc-btn">Approve</span>
+        <span class="dc-btn">Deny</span>
+      </div>
+    </div>`;
+
+  return `${previewCard('Suggestion panel', dcMessage(panelBody), 'Members submit ideas with the button.')}
+  ${spacer()}
+  ${previewCard('Example suggestion', dcMessage(sampleBody), 'Votes and staff actions are buttons under the card.')}`;
+}
+
+function notifierPreview() {
+  const config = state.settings.notifier;
+  const roles = config.roles || [];
+  const buttons = roles.length
+    ? `<div class="dc-buttons">${roles.map((entry) => `<span class="dc-btn">${emojiMarkup(entry.emoji)} ${esc(entry.label || roleName(entry.roleId) || 'Notify me')}</span>`).join('')}</div>`
+    : '<div class="dc-reply-note">Add at least one role to see the buttons.</div>';
+
+  const body = `${embedOpen(config.color)}
+      <div class="dc-embed-title">${emojiMarkup('waffle_bell', 'big')} ${esc(config.title || 'Notification Roles')}</div>
+      <div class="dc-embed-desc">${md(config.description)}</div>
+    </div>
+    ${buttons}`;
+
+  return previewCard('Notifier panel', dcMessage(body), 'Clicking a button toggles that role for the member.');
+}
+
+function stickyPreview() {
+  const stickies = state.settings.stickies || [];
+  const sticky = stickies[0];
+  if (!sticky) {
+    return previewCard('Sticky note', '<div class="empty">Add a sticky note to see it here.</div>', '');
+  }
+  const channel = channelName(sticky.channelId) || 'channel';
+  const content = String(sticky.content || '').startsWith('**Stickied Message:**')
+    ? sticky.content
+    : `**Stickied Message:**\n\n${sticky.content || ''}`;
+  return previewCard(
+    'Sticky note',
+    `<div class="dc-channel-head"><span class="hash">#</span>${esc(channel)}</div>
+    <div class="dc-sticky">${md(content)}</div>`,
+    'Waffle Bot keeps this note at the bottom of the channel with a "Stickied Message:" heading.'
+  );
+}
+
+function honeypotPreview() {
+  const config = state.settings.honeypot;
+  const body = `<div class="dc-embed" style="border-left-color:#f5a623">
+      <img src="/assets/emojis/waffle_logo.png" alt="" style="width:58px;height:58px;float:right;margin-left:10px">
+      <div class="dc-embed-title">DO NOT SEND MESSAGES IN THIS CHANNEL</div>
+      <div class="dc-embed-desc">This channel is a wafflepot. Any message you send here is deleted and you will be softbanned from the server. Staff use this channel. Turn back now.</div>
+    </div>
+    <div class="dc-buttons"><span class="dc-btn" style="opacity:0.7">Kicks: 3</span></div>`;
+
+  return previewCard('Wafflepot panel', dcMessage(body), `Posted in #${channelName(config.channelId) || 'wafflepot'} with a live kick counter.`);
+}
+
+function donutStatsPreview() {
+  const config = state.settings.donutstats;
+  const body = `${embedOpen('#F5A623')}
+      <img src="/assets/avatar.png" alt="" style="width:52px;height:52px;border-radius:6px;float:right;margin-left:10px">
+      <div class="dc-embed-title">iSparkzMC</div>
+      <div class="dc-embed-desc"><strong>iSparkzMC</strong> on DonutSMP</div>
+      ${fieldLine('waffle_star', 'Balance', '<strong>$119M</strong>')}
+      ${fieldLine('waffle_clock', 'Playtime', '<strong>1d 2h</strong>')}
+      ${fieldLine('waffle_check', 'Kills', '<strong>879</strong>')}
+      ${fieldLine('waffle_cross', 'Deaths', '<strong>138</strong>')}
+      <div class="dc-footer">Powered by donutstats.ink • donutstats.ink/player</div>
+    </div>`;
+  return previewCard(
+    'DonutStats card',
+    dcMessage(`<div class="dc-text"><strong>/donutstats player:iSparkzMC</strong></div>${body}`),
+    `Only /donutstats works in #${channelName(config.channelId) || 'donutstats'} — messages and images are deleted.`
+  );
+}
+
+function messagesPreview() {
+  const message = state.message;
+  const customIdentity = Boolean(message.username.trim() || message.avatarUrl.trim());
+  const name = message.username.trim() || 'Waffle Bot';
+  const avatar = /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//i.test(message.avatarUrl.trim())
+    ? message.avatarUrl.trim()
+    : '/assets/avatar.png';
+
+  const parts = [];
+  if (message.content.trim()) parts.push(`<div class="dc-text">${md(message.content)}</div>`);
+  if (message.embedEnabled && (message.title.trim() || message.description.trim())) {
+    parts.push(`${embedOpen(message.color)}
+      ${message.title.trim() ? `<div class="dc-embed-title">${esc(message.title)}</div>` : ''}
+      ${message.description.trim() ? `<div class="dc-embed-desc">${md(message.description)}</div>` : ''}
+      <div class="dc-footer">Waffle Bot</div>
+    </div>`);
+  }
+  if (!parts.length) parts.push('<div class="dc-text muted">Your message preview appears here.</div>');
+
+  return previewCard(
+    'Message preview',
+    dcMessage(parts.join(''), { name, avatar, app: !customIdentity }),
+    customIdentity ? 'Custom identity uses a Discord webhook (needs Manage Webhooks).' : 'Sent as Waffle Bot.'
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* tabs                                                               */
+/* ------------------------------------------------------------------ */
+
+const TABS = {
+  overview: { label: 'Overview', icon: 'home', group: 'General', view: overviewView },
+  tickets: { label: 'Tickets', icon: 'ticket', section: 'tickets', view: ticketsView, preview: ticketsPreview },
+  welcome: { label: 'Welcome', icon: 'smile', section: 'welcome', view: welcomeView, preview: welcomePreview },
+  giveaways: { label: 'Giveaways', icon: 'gift', section: 'giveaways', view: giveawaysView, preview: giveawayPreview },
+  vouches: { label: 'Vouches', icon: 'heart', section: 'vouches', view: vouchesView, preview: vouchesPreview },
+  suggestions: { label: 'Suggestions', icon: 'sparkles', section: 'suggestions', view: suggestionsView, preview: suggestionsPreview },
+  notifier: { label: 'Notifier', icon: 'bell', section: 'notifier', view: notifierView, preview: notifierPreview },
+  donutstats: { label: 'DonutStats', icon: 'check', section: 'donutstats', view: donutstatsView, preview: donutStatsPreview },
+  prefix: { label: 'Prefix commands', icon: 'send', section: 'prefix', view: prefixView, preview: prefixPreview },
+  sticky: { label: 'Sticky note', icon: 'pin', section: 'stickies', view: stickyView, preview: stickyPreview },
+  honeypot: { label: 'Wafflepot', icon: 'shield', section: 'honeypot', view: honeypotView, preview: honeypotPreview },
+  moderation: { label: 'Moderation', icon: 'shield', section: 'moderation', view: moderationView, preview: moderationPreview },
+  logs: { label: 'Audit log', icon: 'list', view: logsView },
+  staff: { label: 'Staff', icon: 'users', section: 'staff', view: staffView },
+  messages: { label: 'Messages', icon: 'send', view: messagesView, preview: messagesPreview },
+  generator: { label: 'Server generator', icon: 'wand', view: generatorView },
+  setup: { label: 'Setup & hosting', icon: 'settings', view: setupView }
+};
+
+const NAV_GROUPS = [
+  { label: 'General', tabs: ['overview'] },
+  { label: 'Engagement', tabs: ['tickets', 'prefix', 'welcome', 'giveaways', 'vouches', 'suggestions', 'notifier', 'donutstats', 'sticky'] },
+  { label: 'Moderation', tabs: ['moderation', 'logs', 'honeypot'] },
+  { label: 'Staff', tabs: ['staff'] },
+  { label: 'Messaging', tabs: ['messages'] },
+  { label: 'Setup', tabs: ['generator', 'setup'] }
+];
+
+/* ------------------------------------------------------------------ */
+/* shell                                                               */
+/* ------------------------------------------------------------------ */
+
+function renderSidebar() {
+  const guild = currentGuild();
+  const groups = NAV_GROUPS.map((group) => {
+    const links = group.tabs
+      .map((key) => {
+        const tab = TABS[key];
+        const active = state.tab === key && !state.picker;
+        return `<a href="#${key}" class="${active ? 'active' : ''}" data-action="tab" data-tab="${key}">${ICONS[tab.icon]}<span>${esc(tab.label)}</span></a>`;
+      })
+      .join('');
+    return `<div class="nav-label">${esc(group.label)}</div>${links}`;
+  }).join('');
+
+  $('sidebar').innerHTML = `
+    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Waffle Bot</span></a>
+    <button type="button" class="server-switch" data-action="pick-guild">
+      <span class="avatar">${guildAvatar(guild)}</span>
+      <span class="name">${esc(guild?.name || 'Choose a server')}</span>
+      <span class="chev">▾</span>
+    </button>
+    <nav class="nav">${groups}</nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        ${state.user?.avatar
+          ? `<img src="${esc(state.user.avatar)}" alt="">`
+          : `<span class="fallback" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:#f5a623">${esc((state.user?.username || '?').slice(0, 1).toUpperCase())}</span>`}
+        <div class="meta">
+          <strong>${esc(state.user?.global_name || state.user?.username || 'Member')}</strong>
+          <span>${state.data?.demo ? 'Demo mode' : 'Manage servers'}</span>
+        </div>
+        <button type="button" class="icon-btn" data-action="logout" title="Sign out" aria-label="Sign out">${ICONS.logout}</button>
+      </div>
+    </div>`;
+}
+
+function renderTopbar() {
+  const guild = currentGuild();
+  if (!guild || state.picker) {
+    $('topbar').innerHTML = `<div class="guild"><h1>Choose a server</h1></div><div class="topbar-spacer"></div><span class="badge badge-orange">Waffle Bot</span>`;
+    return;
+  }
+  const section = TABS[state.tab]?.section;
+  const connected = Boolean(guild.botPresent);
+  const save = section
+    ? `<button type="button" class="btn btn-primary btn-small" data-action="save" data-section="${esc(section)}">Save changes</button>`
+    : '';
+  const invite = connected ? '' : ghostInvite(guild.id, 'Invite bot').replace('btn-ghost', 'btn-ghost btn-small');
+
+  $('topbar').innerHTML = `
+    <div class="guild">
+      <span class="avatar">${guildAvatar(guild)}</span>
+      <div>
+        <h1>${esc(guild.name)}</h1>
+        <div class="sub">${Number(guild.memberCount || 0)} members${state.data?.demo ? ' · demo data' : ''}</div>
+      </div>
+    </div>
+    <div class="topbar-spacer"></div>
+    <span class="live-pill ${connected ? '' : 'off'}"><span class="dot" style="${connected ? '' : 'background:#f23f43;box-shadow:0 0 0 4px rgba(242,63,67,.12)'}"></span>${connected ? 'Bot online' : 'Bot not added'}</span>
+    ${invite}
+    ${save}`;
+}
+
+function renderContent() {
+  const tab = TABS[state.tab] || TABS.overview;
+  const content = $('content');
+  content.innerHTML = tab.view();
+  content.classList.remove('tab-in');
+  void content.offsetWidth;
+  content.classList.add('tab-in');
+  renderPreview();
+}
+
+function renderPreview() {
+  const tab = TABS[state.tab];
+  const target = $('preview');
+  if (!tab?.preview || !target) return;
+  try {
+    target.innerHTML = tab.preview();
+  } catch (error) {
+    target.innerHTML = `<div class="empty">Preview error: ${esc(error.message)}</div>`;
+  }
+}
+
+function render() {
+  if (!state.user) return renderLogin();
+  renderSidebar();
+  renderTopbar();
+
+  if (!state.data || state.picker || !state.guildId || !currentGuild()) {
+    renderPicker();
+    return;
+  }
+  renderContent();
+}
+
+function renderPicker() {
+  const guilds = state.guilds;
+  const cards = guilds
+    .map((guild) => {
+      const connected = Boolean(guild.botPresent);
+      return `<div class="guild-card">
+        <div class="top">
+          <div class="gicon">${guildAvatar(guild)}</div>
+          <div style="min-width:0;flex:1">
+            <h3>${esc(guild.name)}</h3>
+            <div class="small muted" style="margin-top:3px">${connected ? 'Waffle Bot is in this server' : 'Waffle Bot has not joined yet'}</div>
+          </div>
+        </div>
+        <div class="tab-actions">
+          <span class="badge ${guild.owner ? 'badge-orange' : 'badge-blue'}">${guild.owner ? 'Owner' : 'Manage'}</span>
+          <span class="badge ${connected ? 'badge-green' : 'badge-red'}">${connected ? 'Bot connected' : 'No bot'}</span>
+        </div>
+        <div class="actions">
+          ${connected
+            ? `<button type="button" class="btn btn-primary" data-action="open-guild" data-id="${esc(guild.id)}">Open dashboard</button>`
+            : inviteButton(guild.id, 'Invite bot')}
+          ${connected
+            ? ghostInvite(guild.id, 'Invite')
+            : '<button type="button" class="btn btn-ghost" data-action="refresh-guilds">I invited it</button>'}
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  const addCard = `<div class="invite-card">
+    <div>Want Waffle Bot in another server?</div>
+    ${inviteUrl('') ? `<a class="btn btn-ghost" href="${esc(inviteUrl(''))}" target="_blank" rel="noreferrer">Add to a new server</a>` : '<span class="small">Add DISCORD_CLIENT_ID in .env first.</span>'}
+  </div>`;
+
+  $('content').innerHTML = `<div class="picker">
+    <div class="picker-head">
+      <h2>${guilds.length ? 'Choose a server' : 'Add Waffle Bot to a server'}</h2>
+      <p>${guilds.length
+        ? 'You only see servers where you have Manage Server. Pick one to open its dashboard.'
+        : 'You do not manage any servers yet. Invite Waffle Bot to a new server to get started.'}</p>
+      <div class="tab-actions" style="justify-content:center;margin-top:14px">
+        <button type="button" class="btn btn-ghost btn-small" data-action="refresh-guilds">Refresh list</button>
+        <a class="btn btn-ghost btn-small" href="${esc(state.config?.supportServer || SUPPORT_FALLBACK)}" target="_blank" rel="noreferrer">Support server</a>
+      </div>
+    </div>
+    <div class="guild-grid">
+      ${cards}
+      ${addCard}
+    </div>
+    ${state.config?.demo ? `<div class="security-note" style="max-width:720px;margin:20px auto 0">Demo mode is on. Use <strong>Open dashboard</strong> to explore every setting with sample data.</div>` : ''}
+  </div>`;
+  renderTopbar();
+}
+
+function renderLogin(message) {
+  const support = state.config?.supportServer || SUPPORT_FALLBACK;
+  $('sidebar').innerHTML = `
+    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Waffle Bot</span></a>
+    <div style="padding:12px"><a class="btn btn-ghost btn-small" href="/">Back to website</a></div>`;
+  $('topbar').innerHTML = '<div class="guild"><h1>Sign in</h1></div>';
+  $('content').innerHTML = `<div class="picker">
+    <div class="picker-head">
+      <h2>Sign in to Waffle Bot</h2>
+      <p>${esc(message || 'Log in with Discord to choose a server and configure everything.')}</p>
+    </div>
+    <div class="card" style="max-width:440px;margin:0 auto;text-align:center">
+      <img src="/assets/avatar.png" alt="" style="width:76px;height:76px;border-radius:50%;box-shadow:0 0 0 3px rgba(245,166,35,.3);margin-bottom:14px">
+      <p class="muted small" style="margin-bottom:16px">Waffle Bot only sees your username and the servers you can manage. It never asks for your password.</p>
+      <a class="btn btn-primary" href="/auth/login">Sign in with Discord</a>
+      <p class="small muted" style="margin-top:16px">Need help? <a class="mini-link" href="${esc(support)}" target="_blank" rel="noreferrer">Join the support server</a></p>
+    </div>
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* data                                                                */
+/* ------------------------------------------------------------------ */
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options
+  });
+  if (response.status === 401) {
+    renderLogin('Your session expired. Sign in with Discord again.');
+    throw new Error('login_required');
+  }
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    throw new Error(body?.error || `Request failed (${response.status}).`);
+  }
+  return body;
+}
+
+async function openGuild(id) {
+  state.guildId = id;
+  state.picker = false;
+  localStorage.setItem('waffle.guild', id);
+  state.loading = true;
+  $('content').innerHTML = '<div class="empty">Loading server…</div>';
+  try {
+    const data = await api(`/api/guilds/${id}`);
+    state.data = data;
+    state.settings = JSON.parse(JSON.stringify(data.settings));
+    state.typeIndex = 0;
+    state.message = blankMessage();
+    if (!TABS[state.tab] || state.tab === 'overview') state.tab = state.tab || 'overview';
+    history.replaceState(null, '', `#${state.tab}`);
+    render();
+  } catch (error) {
+    state.guildId = '';
+    state.data = null;
+    state.settings = null;
+    state.picker = true;
+    localStorage.removeItem('waffle.guild');
+    render();
+    toast(error.message, 'error');
+  } finally {
+    state.loading = false;
+  }
+}
+
+async function refreshGuilds(force = false) {
+  const session = await api(`/api/session${force ? '?refresh=1' : ''}`);
+  state.user = session.user;
+  state.guilds = session.guilds || [];
+  if (state.guildId) {
+    const fresh = state.guilds.find((guild) => guild.id === state.guildId);
+    if (fresh && state.data) state.data.guild = { ...state.data.guild, ...fresh };
+    if (!fresh) {
+      state.guildId = '';
+      state.data = null;
+      state.settings = null;
+      state.picker = true;
+      localStorage.removeItem('waffle.guild');
+    }
+  }
+  render();
+}
+
+async function refreshLight() {
+  const data = await api(`/api/guilds/${state.guildId}`);
+  state.data = {
+    ...state.data,
+    guild: data.guild,
+    meta: data.meta,
+    stats: data.stats,
+    giveaways: data.giveaways,
+    recentVouches: data.recentVouches,
+    audit: data.audit || state.data.audit
+  };
+}
+
+async function saveSection(section, { silent = false } = {}) {
+  const value = section === 'general'
+    ? { staffRoleId: state.settings.staffRoleId, logChannelId: state.settings.logChannelId }
+    : section === 'stickies'
+      ? state.settings.stickies
+      : state.settings[section];
+
+  const result = await api(`/api/guilds/${state.guildId}/settings`, {
+    method: 'PATCH',
+    body: JSON.stringify({ section, value })
+  });
+  state.settings = JSON.parse(JSON.stringify(result.settings));
+  state.data.settings = result.settings;
+  if (!silent) {
+    render();
+    toast(section === 'stickies' && result.synced ? 'Saved — sticky posted.' : 'Settings saved.');
+  }
+  return result;
+}
+
+async function postPanel(kind) {
+  const section =
+    kind === 'tickets'
+      ? 'tickets'
+      : kind === 'vouches'
+        ? 'vouches'
+        : kind === 'suggestions'
+          ? 'suggestions'
+          : kind === 'wafflepot'
+            ? 'honeypot'
+            : kind === 'donutstats'
+              ? 'donutstats'
+              : 'notifier';
+  await saveSection(section, { silent: true });
+  const path = {
+    tickets: 'tickets.panelChannelId',
+    vouches: 'vouches.panelChannelId',
+    suggestions: 'suggestions.panelChannelId',
+    notifier: 'notifier.channelId',
+    wafflepot: 'honeypot.channelId',
+    donutstats: 'donutstats.channelId'
+  }[kind];
+  const channelId = getPath(state.settings, path);
+  if (!channelId) throw new Error('Pick a panel channel first.');
+  const result = await api(`/api/guilds/${state.guildId}/panels/${kind}`, {
+    method: 'POST',
+    body: JSON.stringify({ channelId })
+  });
+  toast('Panel posted to Discord.', 'success', result.url);
+}
+
+async function postStickies() {
+  await saveSection('stickies', { silent: true });
+  await api(`/api/guilds/${state.guildId}/stickies/post`, { method: 'POST' });
+  toast('Sticky notes posted.');
+}
+
+async function testWelcome() {
+  await saveSection('welcome', { silent: true });
+  const result = await api(`/api/guilds/${state.guildId}/test/welcome`, { method: 'POST' });
+  toast('Test welcome sent.', 'success', result.url);
+}
+
+async function repairSetup() {
+  const result = await api(`/api/guilds/${state.guildId}/setup/repair`, { method: 'POST' });
+  if (state.data?.meta) state.data.meta.setup = result.setup;
+  render();
+  const channels = result.channelsCreated?.length
+    ? `, ${result.channelsCreated.length} channel${result.channelsCreated.length === 1 ? '' : 's'} created`
+    : '';
+  toast(`Setup repaired — role ${result.roleCreated ? 'created' : 'ok'}, ${result.emojiUploaded} emojis uploaded${channels}.`);
+}
+
+async function endGiveaway(id) {
+  if (!window.confirm('End this giveaway now and pick the winners?')) return;
+  const result = await api(`/api/guilds/${state.guildId}/giveaways/${id}/end`, { method: 'POST' });
+  await refreshLight();
+  render();
+  toast(`Giveaway ended — ${result.winners.length} winner${result.winners.length === 1 ? '' : 's'} picked.`);
+}
+
+async function rerollGiveaway(id) {
+  if (!window.confirm('Reroll this giveaway and pick new winners?')) return;
+  const result = await api(`/api/guilds/${state.guildId}/giveaways/${id}/reroll`, { method: 'POST' });
+  await refreshLight();
+  render();
+  toast(`Rerolled — ${result.winners.length} new winner${result.winners.length === 1 ? '' : 's'}.`);
+}
+
+async function sendMessage() {
+  const message = state.message;
+  if (!message.channelId) throw new Error('Pick a channel first.');
+  const hasEmbed = message.embedEnabled && (message.title.trim() || message.description.trim());
+  if (!message.content.trim() && !hasEmbed) throw new Error('Write a message or fill the embed.');
+
+  const result = await api(`/api/guilds/${state.guildId}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({
+      channelId: message.channelId,
+      content: message.content,
+      username: message.username,
+      avatarUrl: message.avatarUrl,
+      embed: {
+        enabled: hasEmbed,
+        title: message.title,
+        description: message.description,
+        color: message.color
+      }
+    })
+  });
+  toast(result.viaWebhook ? 'Sent with your custom identity.' : 'Message sent.', 'success', result.url);
+}
+
+/* ------------------------------------------------------------------ */
+/* ticket type mutations                                               */
+/* ------------------------------------------------------------------ */
+
+function newQuestion() {
+  return {
+    id: `q${Math.random().toString(36).slice(2, 8)}`,
+    label: '',
+    placeholder: '',
+    style: 'short',
+    required: true,
+    minLength: 0
+  };
+}
+
+function addType() {
+  const types = state.settings.tickets.types;
+  if (types.length >= 25) {
+    toast('Discord allows up to 25 ticket types.', 'error');
+    return;
+  }
+  types.push({
+    id: '',
+    name: 'New ticket type',
+    description: '',
+    emoji: 'waffle_ticket',
+    categoryId: state.settings.tickets.categoryId || '',
+    staffRoleId: state.settings.tickets.staffRoleId || '',
+    questions: [newQuestion()]
+  });
+  state.typeIndex = types.length - 1;
+  render();
+}
+
+function deleteType(index) {
+  const types = state.settings.tickets.types;
+  if (types.length <= 1) {
+    toast('Keep at least one ticket type.', 'error');
+    return;
+  }
+  if (!window.confirm(`Delete “${types[index]?.name || 'this type'}”?`)) return;
+  types.splice(index, 1);
+  state.typeIndex = Math.max(0, Math.min(state.typeIndex, types.length - 1));
+  render();
+}
+
+function addQuestion() {
+  const type = state.settings.tickets.types[state.typeIndex];
+  if (!type) return;
+  type.questions = type.questions || [];
+  if (type.questions.length >= 30) {
+    toast('A form can have at most 30 questions.', 'error');
+    return;
+  }
+  type.questions.push(newQuestion());
+  render();
+}
+
+function deleteQuestion(index) {
+  const type = state.settings.tickets.types[state.typeIndex];
+  if (!type || !type.questions) return;
+  if (type.questions.length <= 1) {
+    toast('Keep at least one question.', 'error');
+    return;
+  }
+  type.questions.splice(index, 1);
+  render();
+}
+
+function moveQuestion(index, direction) {
+  const type = state.settings.tickets.types[state.typeIndex];
+  if (!type?.questions) return;
+  const target = index + direction;
+  if (target < 0 || target >= type.questions.length) return;
+  const [question] = type.questions.splice(index, 1);
+  type.questions.splice(target, 0, question);
+  render();
+}
+
+function addRole() {
+  const notifier = state.settings.notifier;
+  notifier.roles = notifier.roles || [];
+  if (notifier.roles.length >= 5) {
+    toast('Discord allows up to 5 buttons here.', 'error');
+    return;
+  }
+  notifier.roles.push({ roleId: '', label: '', emoji: 'waffle_bell' });
+  render();
+}
+
+function addSticky() {
+  const stickies = state.settings.stickies;
+  if (stickies.length >= 10) {
+    toast('Up to 10 sticky channels.', 'error');
+    return;
+  }
+  stickies.push({ channelId: '', content: '' });
+  render();
+}
+
+/* ------------------------------------------------------------------ */
+/* events                                                              */
+/* ------------------------------------------------------------------ */
+
+function syncTwins(attribute, key, el) {
+  if (el.type !== 'color' && !/^#[0-9a-fA-F]{6}$/.test(el.value)) return;
+  document.querySelectorAll(`[${attribute}]`).forEach((twin) => {
+    if (twin === el) return;
+    const twinKey = attribute === 'data-path' ? twin.dataset.path : twin.dataset.message;
+    if (twinKey !== key) return;
+    if (twin.type === 'color' || el.type === 'color') twin.value = el.value;
+  });
+}
+
+function onFieldInput(event) {
+  const el = event.target;
+  if (!(el instanceof HTMLElement)) return;
+  if (el.dataset?.path) {
+    setPath(state.settings, el.dataset.path, readValue(el));
+    syncTwins('data-path', el.dataset.path, el);
+    renderPreview();
+  } else if (el.dataset?.message) {
+    state.message[el.dataset.message] = readValue(el);
+    syncTwins('data-message', el.dataset.message, el);
+    renderPreview();
+  }
+}
+
+document.addEventListener('input', onFieldInput);
+document.addEventListener('change', onFieldInput);
+
+document.addEventListener('click', async (event) => {
+  const target = event.target.closest('[data-action]');
+  if (!target) return;
+  const action = target.dataset.action;
+  if (target.tagName === 'A') event.preventDefault();
+
+  const button = target.tagName === 'BUTTON' ? target : null;
+  if (button) button.disabled = true;
+
+  try {
+    switch (action) {
+      case 'tab':
+        go(target.dataset.tab);
+        break;
+      case 'pick-guild':
+        state.picker = true;
+        render();
+        break;
+      case 'open-guild':
+        await openGuild(target.dataset.id);
+        break;
+      case 'refresh-guilds':
+        await refreshGuilds(true);
+        toast('Server list refreshed.');
+        break;
+      case 'save':
+        await saveSection(target.dataset.section);
+        break;
+      case 'post-panel':
+        await postPanel(target.dataset.kind);
+        break;
+      case 'post-stickies':
+        await postStickies();
+        break;
+      case 'test-welcome':
+        await testWelcome();
+        break;
+      case 'repair':
+        await repairSetup();
+        break;
+      case 'refresh-data':
+        await refreshLight();
+        render();
+        toast('Refreshed.');
+        break;
+      case 'refresh-logs': {
+        const data = await api(`/api/guilds/${state.guildId}/audit?limit=100`);
+        state.data.audit = data.audit || [];
+        render();
+        toast('Audit log refreshed.');
+        break;
+      }
+      case 'generate-server': {
+        const confirm = ($('gen-confirm')?.value || '').trim();
+        if (confirm !== 'DELETE-ALL') throw new Error('Type DELETE-ALL in the confirmation box first.');
+        if (!window.confirm('Delete ALL channels and roles in this server and rebuild from the plan? This cannot be undone.')) break;
+        const result = await api(`/api/guilds/${state.guildId}/generate`, {
+          method: 'POST',
+          body: JSON.stringify({ confirm })
+        });
+        await openGuild(state.guildId);
+        const seconds = result.elapsedMs ? ` in ${(result.elapsedMs / 1000).toFixed(1)}s` : '';
+        toast(
+          `Server rebuilt${seconds} — deleted ${result.deletedChannels} channels and ${result.deletedRoles} roles, created ${result.createdChannels} channels and ${result.createdRoles} roles${result.errorCount ? ` · ${result.errorCount} skipped` : ''}.`
+        );
+        break;
+      }
+      case 'end-gw':
+        await endGiveaway(target.dataset.id);
+        break;
+      case 'reroll-gw':
+        await rerollGiveaway(target.dataset.id);
+        break;
+      case 'send-message':
+        await sendMessage();
+        break;
+      case 'add-type':
+        addType();
+        break;
+      case 'select-type':
+        state.typeIndex = Number(target.dataset.index) || 0;
+        render();
+        break;
+      case 'del-type':
+        deleteType(Number(target.dataset.index) || 0);
+        break;
+      case 'add-question':
+        addQuestion();
+        break;
+      case 'del-question':
+        deleteQuestion(Number(target.dataset.qi));
+        break;
+      case 'move-question':
+        moveQuestion(Number(target.dataset.qi), Number(target.dataset.dir));
+        break;
+      case 'add-role':
+        addRole();
+        break;
+      case 'del-role':
+        state.settings.notifier.roles.splice(Number(target.dataset.ri), 1);
+        render();
+        break;
+      case 'add-sticky':
+        addSticky();
+        break;
+      case 'del-sticky':
+        state.settings.stickies.splice(Number(target.dataset.si), 1);
+        render();
+        break;
+      case 'logout': {
+        await fetch('/auth/logout', { method: 'POST' });
+        window.location.href = '/';
+        break;
+      }
+      default:
+        break;
+    }
+  } catch (error) {
+    toast(error.message || 'Something went wrong.', 'error');
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
+
+function go(tab) {
+  if (!TABS[tab]) return;
+  state.tab = tab;
+  state.picker = false;
+  history.replaceState(null, '', `#${tab}`);
+  if (state.data) {
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    render();
+  }
+}
+
+window.addEventListener('hashchange', () => {
+  const tab = window.location.hash.slice(1);
+  if (TABS[tab] && state.data) {
+    state.tab = tab;
+    state.picker = false;
+    render();
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* toasts                                                              */
+/* ------------------------------------------------------------------ */
+
+function toast(message, type = 'success', url = '') {
+  const wrap = $('toasts');
+  if (!wrap) return;
+  const item = document.createElement('div');
+  item.className = `toast ${type === 'error' ? 'error' : type === 'info' ? 'info' : ''}`;
+  item.textContent = message;
+  if (url) {
+    const link = document.createElement('a');
+    link.className = 'mini-link';
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.textContent = ' Open in Discord';
+    link.style.marginLeft = '4px';
+    item.appendChild(link);
+  }
+  wrap.appendChild(item);
+  window.WaffleSound?.play(type === 'error' ? 'error' : 'success');
+  window.setTimeout(() => item.remove(), 7000);
+}
+
+/* ------------------------------------------------------------------ */
+/* boot                                                                */
+/* ------------------------------------------------------------------ */
+
+async function boot() {
+  const hash = window.location.hash.slice(1);
+  if (TABS[hash]) state.tab = hash;
+
+  try {
+    const [config, session] = await Promise.all([
+      fetch('/api/config').then((response) => response.json()),
+      fetch('/api/session').then((response) => response.json())
+    ]);
+    state.config = config;
+
+    if (!session.user) {
+      renderLogin();
+      return;
+    }
+
+    state.user = session.user;
+    state.guilds = session.guilds || [];
+
+    const stored = localStorage.getItem('waffle.guild');
+    const storedGuild = stored && state.guilds.find((guild) => guild.id === stored);
+    const target = storedGuild?.id || (config.demo && state.guilds[0] ? state.guilds[0].id : '');
+
+    if (target) {
+      await openGuild(target);
+    } else {
+      state.picker = true;
+      render();
+    }
+  } catch (error) {
+    renderLogin('Could not reach the Waffle Bot server. Check that it is running and refresh.');
+  }
+}
+
+boot();

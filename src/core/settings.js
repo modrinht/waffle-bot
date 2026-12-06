@@ -1,0 +1,592 @@
+export const ORANGE = '#F5A623';
+export const BLUE = '#3B82F6';
+
+export const EMOJI_NAMES = [
+  'waffle_logo',
+  'waffle_star',
+  'waffle_users',
+  'waffle_pin',
+  'waffle_clock',
+  'waffle_bell',
+  'waffle_ticket',
+  'waffle_gift',
+  'waffle_heart',
+  'waffle_megaphone',
+  'waffle_shield',
+  'waffle_check',
+  'waffle_cross',
+  'waffle_lifebuoy',
+  'waffle_image',
+  'waffle_sparkles'
+];
+
+export const UNICODE_EMOJI = {
+  waffle_logo: '🧇',
+  waffle_star: '⭐',
+  waffle_users: '👥',
+  waffle_pin: '📍',
+  waffle_clock: '🕒',
+  waffle_bell: '🔔',
+  waffle_ticket: '🎫',
+  waffle_gift: '🎁',
+  waffle_heart: '💖',
+  waffle_megaphone: '📣',
+  waffle_shield: '🛡️',
+  waffle_check: '✅',
+  waffle_cross: '❌',
+  waffle_lifebuoy: '🛟',
+  waffle_image: '🖼️',
+  waffle_sparkles: '✨'
+};
+
+export const TICKET_ACTIONS = ['timeout', 'ban', 'kick', 'none'];
+
+export const PREFIX_COMMAND_KEYS = [
+  'help',
+  'prefix',
+  'stick',
+  'vouch',
+  'scamvouch',
+  'unvouch',
+  'check',
+  'giveaway',
+  'stats',
+  'waffle'
+];
+
+export const FONTS = [
+  { id: 'segoe', label: 'Segoe UI', family: 'Segoe UI' },
+  { id: 'arial', label: 'Arial', family: 'Arial' },
+  { id: 'impact', label: 'Impact', family: 'Impact' },
+  { id: 'verdana', label: 'Verdana', family: 'Verdana' },
+  { id: 'tahoma', label: 'Tahoma', family: 'Tahoma' },
+  { id: 'trebuchet', label: 'Trebuchet MS', family: 'Trebuchet MS' },
+  { id: 'georgia', label: 'Georgia', family: 'Georgia' },
+  { id: 'times', label: 'Times New Roman', family: 'Times New Roman' },
+  { id: 'courier', label: 'Courier New', family: 'Courier New' },
+  { id: 'consolas', label: 'Consolas', family: 'Consolas' },
+  { id: 'comic', label: 'Comic Sans MS', family: 'Comic Sans MS' },
+  { id: 'bahnschrift', label: 'Bahnschrift', family: 'Bahnschrift' },
+  { id: 'candara', label: 'Candara', family: 'Candara' },
+  { id: 'franklin', label: 'Franklin Gothic', family: 'Franklin Gothic Medium' },
+  { id: 'palatino', label: 'Palatino Linotype', family: 'Palatino Linotype' }
+];
+
+export const FONT_IDS = FONTS.map((font) => font.id);
+
+export const DEFAULT_SWEAR_WORDS = [
+  'fuck',
+  'fucking',
+  'fucker',
+  'motherfucker',
+  'shit',
+  'shitty',
+  'bullshit',
+  'bitch',
+  'bastard',
+  'asshole',
+  'dickhead',
+  'cunt',
+  'prick',
+  'whore',
+  'slut',
+  'retard',
+  'retarded'
+];
+
+export const DEFAULT_SLURS = ['nigger', 'nigga', 'faggot', 'fag', 'kike', 'spic', 'chink', 'tranny', 'wetback'];
+
+export function fontFamily(id) {
+  return FONTS.find((font) => font.id === id)?.family || FONTS[0].family;
+}
+
+const PANEL_DESCRIPTION =
+  'Need help? Choose a type and fill in the form.\n────────────────\nA staff member will help as soon as they can.\n\nDo not open troll tickets. That will get you banned.';
+
+function defaultTicketType(id, name, description, emoji, questions) {
+  return {
+    id,
+    name,
+    description,
+    emoji,
+    categoryId: '',
+    staffRoleId: '',
+    questions
+  };
+}
+
+function q(id, label, placeholder, style = 'short', required = true, minLength = 3) {
+  return { id, label, placeholder, style, required, minLength };
+}
+
+export function defaultSettings() {
+  return {
+    version: 1,
+    staffRoleId: '',
+    memberRoleId: '',
+    logChannelId: '',
+    setup: {
+      autoChannels: true
+    },
+    prefix: {
+      enabled: true,
+      value: '>',
+      commands: Object.fromEntries(PREFIX_COMMAND_KEYS.map((key) => [key, true]))
+    },
+    moderation: {
+      enabled: true,
+      logChannelId: '',
+      filterSwears: true,
+      filterSlurs: true,
+      antiSpam: true,
+      swearWords: DEFAULT_SWEAR_WORDS,
+      slurs: DEFAULT_SLURS,
+      exemptRoleIds: [],
+      exemptChannelIds: [],
+      spamMaxMessages: 5,
+      spamWindowSeconds: 5,
+      spamWarnings: 3,
+      spamMuteMinutes: 3,
+      escalation: {
+        step1Minutes: 15,
+        step2Minutes: 60,
+        step3Minutes: 4320,
+        step4Minutes: 10080,
+        banAt: 15
+      }
+    },
+    logging: {
+      enabled: true,
+      channelId: '',
+      channels: true,
+      members: true,
+      messages: true,
+      roles: true,
+      moderation: true,
+      commands: true,
+      server: true
+    },
+    staff: {
+      categoryId: '',
+      roleIds: [],
+      chatChannelId: '',
+      announcementsChannelId: '',
+      mediaChannelId: '',
+      logsChannelId: '',
+      ticketCategoryId: ''
+    },
+    tickets: {
+      enabled: true,
+      panelChannelId: '',
+      categoryId: '',
+      staffRoleId: '',
+      panel: {
+        title: 'Tickets',
+        description: PANEL_DESCRIPTION,
+        selectPlaceholder: 'Choose a ticket type',
+        color: ORANGE,
+        emoji: 'waffle_ticket'
+      },
+      types: [
+        defaultTicketType('general', 'General Support', 'Get help from the Waffle team.', 'waffle_lifebuoy', [
+          q('q1', 'Subject', 'Short summary'),
+          q('q2', 'Details', 'What happened and what you need', 'paragraph', true, 10),
+          q('q3', 'Proof or links', 'Screenshots, links, anything useful', 'paragraph', false, 0)
+        ]),
+        defaultTicketType('ads', 'Advertisements', 'Promote your server, shop or project.', 'waffle_megaphone', [
+          q('q1', 'What are you advertising?', 'Short summary'),
+          q('q2', 'Budget or offer', 'Example: $20, rev share, free'),
+          q('q3', 'Links', 'Invite link, website, portfolio', 'paragraph', true, 3)
+        ]),
+        defaultTicketType('refund', 'Refund', 'Request a refund for a purchase.', 'waffle_heart', [
+          q('q1', 'Order or username', 'Order ID or Minecraft username'),
+          q('q2', 'Reason', 'Why do you need a refund?', 'paragraph', true, 10),
+          q('q3', 'Payment proof', 'Receipt, transaction link or screenshot', 'paragraph', true, 3)
+        ]),
+        defaultTicketType('media', 'Media', 'Submit content, clips or partnerships.', 'waffle_image', [
+          q('q1', 'Platform and link', 'YouTube, TikTok, Twitch...'),
+          q('q2', 'Details', 'What are you submitting?', 'paragraph', true, 10),
+          q('q3', 'Audience size', 'Average views, followers or members', 'short', false, 0)
+        ]),
+        defaultTicketType('anticheat', 'Anticheat Confirm Staff', 'Confirm a staff member before a screenshare.', 'waffle_shield', [
+          q('q1', 'Minecraft username', 'Exact in-game name'),
+          q('q2', 'Staff member name', 'Who is asking you to screenshare?'),
+          q('q3', 'Proof', 'Screenshot of the conversation', 'paragraph', true, 3)
+        ])
+      ]
+    },
+    welcome: {
+      enabled: false,
+      channelId: '',
+      message: 'Welcome {user} to **{server}**! You are member **#{count}**.',
+      color: ORANGE,
+      embed: true,
+      showAvatar: true,
+      card: true,
+      font: 'segoe'
+    },
+    giveaways: {
+      color: ORANGE,
+      emoji: 'waffle_gift',
+      defaultDuration: '4d',
+      pingRoleId: '',
+      channelId: ''
+    },
+    donutstats: {
+      enabled: true,
+      channelId: ''
+    },
+    vouches: {
+      enabled: true,
+      channelId: '',
+      panelChannelId: '',
+      color: ORANGE,
+      title: 'Vouches',
+      description: 'Bought something or had a good experience? Leave a vouch so others can see it.\n\nPlease only vouch for real trades.',
+      buttonLabel: 'Leave a vouch',
+      requireRating: true
+    },
+    suggestions: {
+      enabled: true,
+      channelId: '',
+      panelChannelId: '',
+      color: ORANGE,
+      staffRoleId: '',
+      createThread: true,
+      panelTitle: 'Suggestions',
+      panelDescription: 'Have an idea to make the server better? We read every suggestion.\n\nVote on others with the buttons below.',
+      buttonLabel: 'Submit a suggestion',
+      upEmoji: 'waffle_check',
+      downEmoji: 'waffle_cross'
+    },
+    stickies: [],
+    honeypot: {
+      enabled: false,
+      channelId: '',
+      action: 'timeout',
+      timeoutMinutes: 1440,
+      logChannelId: ''
+    },
+    notifier: {
+      enabled: true,
+      channelId: '',
+      color: ORANGE,
+      title: 'Notification Roles',
+      description: 'Click a button below to get pinged. Click again to remove the role.',
+      roles: []
+    },
+    webhooks: {
+      lastChannelId: ''
+    }
+  };
+}
+
+export function mergeDeep(base, patch) {
+  if (Array.isArray(base) || Array.isArray(patch)) return patch !== undefined ? patch : base;
+  if (typeof base !== 'object' || base === null) return patch !== undefined ? patch : base;
+  const out = { ...base };
+  if (patch && typeof patch === 'object') {
+    for (const [key, value] of Object.entries(patch)) {
+      out[key] = key in base ? mergeDeep(base[key], value) : value;
+    }
+  }
+  return out;
+}
+
+const str = (value, max = 200, fallback = '') => {
+  if (typeof value !== 'string') return fallback;
+  return value.replace(/\r\n/g, '\n').slice(0, max);
+};
+
+const oneLine = (value, max = 200, fallback = '') => str(value, max, fallback).replace(/\n+/g, ' ').trim();
+
+const color = (value, fallback = ORANGE) => {
+  const match = typeof value === 'string' ? value.trim().match(/^#?([0-9a-fA-F]{6})$/) : null;
+  return match ? `#${match[1].toUpperCase()}` : fallback;
+};
+
+const snowflake = (value) => (typeof value === 'string' && /^\d{16,22}$/.test(value.trim()) ? value.trim() : '');
+const idList = (value, max = 25) => {
+  const list = Array.isArray(value) ? value : [];
+  const out = [];
+  for (const item of list) {
+    const id = snowflake(item);
+    if (id && !out.includes(id)) out.push(id);
+    if (out.length >= max) break;
+  }
+  return out;
+};
+const wordList = (value, fallback, max = 200) => {
+  const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[\n,]+/) : [];
+  const out = [];
+  for (const item of list) {
+    const word = oneLine(item, 40, '').toLowerCase();
+    if (word && !out.includes(word)) out.push(word);
+    if (out.length >= max) break;
+  }
+  return out.length ? out : fallback.slice();
+};
+const bool = (value, fallback = false) => (typeof value === 'boolean' ? value : fallback);
+const num = (value, min, max, fallback) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+};
+
+const slug = (value, index) => {
+  const cleaned = oneLine(value, 40, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned || `type-${index + 1}`;
+};
+
+const emojiName = (value, fallback = '') => {
+  const raw = oneLine(value, 64, '');
+  if (!raw) return fallback;
+  if (/^waffle_[a-z0-9_]+$/.test(raw)) return raw;
+  if (raw.length <= 12) return raw;
+  return fallback;
+};
+
+const DURATION = /^(\d{1,3})(m|h|d)$/i;
+
+function sanitizeQuestion(raw, index) {
+  const style = raw?.style === 'paragraph' ? 'paragraph' : 'short';
+  return {
+    id: /^[a-zA-Z0-9_-]{1,24}$/.test(raw?.id || '') ? raw.id : `q${index + 1}`,
+    label: oneLine(raw?.label, 45, `Question ${index + 1}`),
+    placeholder: oneLine(raw?.placeholder, 100, ''),
+    style,
+    required: bool(raw?.required, true),
+    minLength: num(raw?.minLength, 0, style === 'paragraph' ? 4000 : 1024, 0)
+  };
+}
+
+function sanitizeType(raw, index, usedIds) {
+  let id = slug(raw?.id || raw?.name, index);
+  while (usedIds.has(id)) id = `${id}-${index + 1}`;
+  usedIds.add(id);
+  const questions = Array.isArray(raw?.questions) ? raw.questions.slice(0, 30) : [];
+  const sanitizedQuestions = questions.map(sanitizeQuestion);
+  if (sanitizedQuestions.length === 0) {
+    sanitizedQuestions.push(sanitizeQuestion({ label: 'Details', placeholder: 'Tell us what you need', style: 'paragraph', minLength: 3 }, 0));
+  }
+  return {
+    id,
+    name: oneLine(raw?.name, 80, `Ticket type ${index + 1}`),
+    description: oneLine(raw?.description, 200, ''),
+    emoji: emojiName(raw?.emoji, 'waffle_ticket'),
+    categoryId: snowflake(raw?.categoryId),
+    staffRoleId: snowflake(raw?.staffRoleId),
+    questions: sanitizedQuestions
+  };
+}
+
+export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
+  const defaults = defaultSettings();
+  const merged = mergeDeep(defaults, base && typeof base === 'object' ? base : {});
+  const src = mergeDeep(merged, input && typeof input === 'object' ? input : {});
+
+  const settings = { ...merged };
+  settings.version = 1;
+  settings.staffRoleId = snowflake(src.staffRoleId);
+  settings.memberRoleId = snowflake(src.memberRoleId);
+  settings.logChannelId = snowflake(src.logChannelId);
+  settings.setup = { autoChannels: bool(src.setup?.autoChannels, true) };
+
+  const pr = src.prefix || {};
+  const rawPrefix = typeof pr.value === 'string' ? pr.value.trim() : '';
+  const commands = {};
+  for (const key of PREFIX_COMMAND_KEYS) commands[key] = bool(pr.commands?.[key], true);
+  settings.prefix = {
+    enabled: bool(pr.enabled, true),
+    value: /^[!>.?+$~#%&*\-]{1,3}$/.test(rawPrefix) ? rawPrefix : '>',
+    commands
+  };
+
+  const m = src.moderation || {};
+  const escalation = m.escalation || {};
+  settings.moderation = {
+    enabled: bool(m.enabled, true),
+    logChannelId: snowflake(m.logChannelId),
+    filterSwears: bool(m.filterSwears, true),
+    filterSlurs: bool(m.filterSlurs, true),
+    antiSpam: bool(m.antiSpam, true),
+    swearWords: wordList(m.swearWords, DEFAULT_SWEAR_WORDS),
+    slurs: wordList(m.slurs, DEFAULT_SLURS),
+    exemptRoleIds: idList(m.exemptRoleIds, 25),
+    exemptChannelIds: idList(m.exemptChannelIds, 25),
+    spamMaxMessages: num(m.spamMaxMessages, 3, 20, 5),
+    spamWindowSeconds: num(m.spamWindowSeconds, 2, 60, 5),
+    spamWarnings: num(m.spamWarnings, 1, 10, 3),
+    spamMuteMinutes: num(m.spamMuteMinutes, 1, 40320, 3),
+    escalation: {
+      step1Minutes: num(escalation.step1Minutes, 1, 40320, 15),
+      step2Minutes: num(escalation.step2Minutes, 1, 40320, 60),
+      step3Minutes: num(escalation.step3Minutes, 1, 40320, 4320),
+      step4Minutes: num(escalation.step4Minutes, 1, 40320, 10080),
+      banAt: num(escalation.banAt, 5, 100, 15)
+    }
+  };
+
+  const lg = src.logging || {};
+  settings.logging = {
+    enabled: bool(lg.enabled, true),
+    channelId: snowflake(lg.channelId),
+    channels: bool(lg.channels, true),
+    members: bool(lg.members, true),
+    messages: bool(lg.messages, true),
+    roles: bool(lg.roles, true),
+    moderation: bool(lg.moderation, true),
+    commands: bool(lg.commands, true),
+    server: bool(lg.server, true)
+  };
+
+  const st = src.staff || {};
+  settings.staff = {
+    categoryId: snowflake(st.categoryId),
+    roleIds: idList(st.roleIds, 25),
+    chatChannelId: snowflake(st.chatChannelId),
+    announcementsChannelId: snowflake(st.announcementsChannelId),
+    mediaChannelId: snowflake(st.mediaChannelId),
+    logsChannelId: snowflake(st.logsChannelId),
+    ticketCategoryId: snowflake(st.ticketCategoryId)
+  };
+
+  const t = src.tickets || {};
+  const panel = t.panel || {};
+  const used = new Set();
+  let types = Array.isArray(t.types) ? t.types.slice(0, 25).map((x, i) => sanitizeType(x, i, used)) : [];
+  if (types.length === 0) {
+    types = defaults.tickets.types.map((x, i) => sanitizeType(x, i, used));
+  }
+  settings.tickets = {
+    enabled: bool(t.enabled, true),
+    panelChannelId: snowflake(t.panelChannelId),
+    categoryId: snowflake(t.categoryId),
+    staffRoleId: snowflake(t.staffRoleId),
+    panel: {
+      title: oneLine(panel.title, 100, 'Tickets'),
+      description: str(panel.description, 3000, defaults.tickets.panel.description),
+      selectPlaceholder: oneLine(panel.selectPlaceholder, 100, 'Choose a ticket type'),
+      color: color(panel.color),
+      emoji: emojiName(panel.emoji, 'waffle_ticket')
+    },
+    types
+  };
+
+  const w = src.welcome || {};
+  settings.welcome = {
+    enabled: bool(w.enabled, false),
+    channelId: snowflake(w.channelId),
+    message: str(w.message, 1500, defaults.welcome.message),
+    color: color(w.color),
+    embed: bool(w.embed, true),
+    showAvatar: bool(w.showAvatar, true),
+    card: bool(w.card, true),
+    font: FONT_IDS.includes(w.font) ? w.font : 'segoe'
+  };
+
+  const g = src.giveaways || {};
+  settings.giveaways = {
+    color: color(g.color),
+    emoji: emojiName(g.emoji, 'waffle_gift'),
+    defaultDuration: DURATION.test(g.defaultDuration || '') ? String(g.defaultDuration).toLowerCase() : '4d',
+    pingRoleId: snowflake(g.pingRoleId),
+    channelId: snowflake(g.channelId)
+  };
+
+  const d = src.donutstats || {};
+  settings.donutstats = {
+    enabled: bool(d.enabled, true),
+    channelId: snowflake(d.channelId)
+  };
+
+  const v = src.vouches || {};
+  settings.vouches = {
+    enabled: bool(v.enabled, true),
+    channelId: snowflake(v.channelId),
+    panelChannelId: snowflake(v.panelChannelId),
+    color: color(v.color),
+    title: oneLine(v.title, 100, 'Vouches'),
+    description: str(v.description, 2000, defaults.vouches.description),
+    buttonLabel: oneLine(v.buttonLabel, 80, 'Leave a vouch'),
+    requireRating: bool(v.requireRating, true)
+  };
+
+  const s = src.suggestions || {};
+  settings.suggestions = {
+    enabled: bool(s.enabled, true),
+    channelId: snowflake(s.channelId),
+    panelChannelId: snowflake(s.panelChannelId),
+    color: color(s.color),
+    staffRoleId: snowflake(s.staffRoleId),
+    createThread: bool(s.createThread, true),
+    panelTitle: oneLine(s.panelTitle, 100, 'Suggestions'),
+    panelDescription: str(s.panelDescription, 2000, defaults.suggestions.panelDescription),
+    buttonLabel: oneLine(s.buttonLabel, 80, 'Submit a suggestion'),
+    upEmoji: emojiName(s.upEmoji, 'waffle_check'),
+    downEmoji: emojiName(s.downEmoji, 'waffle_cross')
+  };
+
+  const stickies = Array.isArray(src.stickies) ? src.stickies.slice(0, 10) : [];
+  const seenChannels = new Set();
+  settings.stickies = [];
+  for (const raw of stickies) {
+    const channelId = snowflake(raw?.channelId);
+    const content = str(raw?.content, 2000, '').trim();
+    if (!channelId || !content || seenChannels.has(channelId)) continue;
+    seenChannels.add(channelId);
+    settings.stickies.push({ channelId, content });
+  }
+
+  const h = src.honeypot || {};
+  settings.honeypot = {
+    enabled: bool(h.enabled, false),
+    channelId: snowflake(h.channelId),
+    action: TICKET_ACTIONS.includes(h.action) ? h.action : 'timeout',
+    timeoutMinutes: num(h.timeoutMinutes, 1, 40320, 1440),
+    logChannelId: snowflake(h.logChannelId)
+  };
+
+  const n = src.notifier || {};
+  const roles = Array.isArray(n.roles) ? n.roles.slice(0, 5) : [];
+  const usedRoles = new Set();
+  settings.notifier = {
+    enabled: bool(n.enabled, true),
+    channelId: snowflake(n.channelId),
+    color: color(n.color),
+    title: oneLine(n.title, 100, 'Notification Roles'),
+    description: str(n.description, 2000, defaults.notifier.description),
+    roles: roles
+      .map((r) => ({
+        roleId: snowflake(r?.roleId),
+        label: oneLine(r?.label, 80, ''),
+        emoji: emojiName(r?.emoji, 'waffle_bell')
+      }))
+      .filter((r) => r.roleId && !usedRoles.has(r.roleId) && usedRoles.add(r.roleId))
+  };
+
+  const wh = src.webhooks || {};
+  settings.webhooks = { lastChannelId: snowflake(wh.lastChannelId) };
+
+  return settings;
+}
+
+export function hexToInt(hex, fallback = 0xf5a623) {
+  const match = String(hex || '').match(/^#?([0-9a-fA-F]{6})$/);
+  return match ? parseInt(match[1], 16) : fallback;
+}
+
+export function isDuration(value) {
+  return DURATION.test(String(value || ''));
+}
+
+export function durationToMs(value) {
+  const match = String(value || '').match(DURATION);
+  if (!match) return 0;
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  return amount * (unit === 'm' ? 60_000 : unit === 'h' ? 3_600_000 : 86_400_000);
+}

@@ -1014,9 +1014,12 @@ export function createApp() {
       const prompt = String(req.body?.prompt || '').trim();
       if (!prompt) return res.status(400).json({ error: 'Type a message first.' });
       if (prompt.length > 2000) return res.status(400).json({ error: 'Keep the message under 2000 characters.' });
+      const actor =
+        (await guild.members.fetch(req.session.user.id).catch(() => null)) ||
+        { id: req.session.user.id, tag: req.session.user.username };
       const { reply, actions } = await runAssistant({
         guild,
-        actor: { id: req.session.user.id, tag: req.session.user.username },
+        actor,
         prompt,
         historyKey: `${guild.id}:web:${req.session.user.id}`
       });

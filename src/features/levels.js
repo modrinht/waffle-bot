@@ -39,26 +39,61 @@ export function tierForLevel(level) {
 const roleCaches = new Map();
 const voiceSince = new Map();
 
-async function ensureLevelRoles(guild) {
-  const cached = roleCaches.get(guild.id);
-  if (cached && Date.now() - cached.at < 10 * 60_000) return cached.roles;
-  const roles = new Map();
-  for (const tier of LEVEL_TIERS) {
-    let role = guild.roles.cache.find((item) => item.name === tier.name && !item.managed);
-    if (!role) {
-      role = await guild.roles
-        .create({
-          name: tier.name,
-          colors: { primaryColor: hexToInt(tier.color) },
-          permissions: [],
-          reason: 'Waffle Bot level role'
-        })
-        .catch(() => null);
-    }
-    if (role) roles.set(tier.level, role);
+// Recognises both the new "Level 6" roles and the old "🌱 Level 1 | Rookie"
+// tier roles, so legacy roles can be reused and cleared from members.
+export function levelRoleNumber(name) {
+  const match = String(name || '').match(/^(?:[^\p{L}\p{N}]*\s*)?level\s+(\d+)(?:\s*\|.*)?$/iu);
+  return match ? Number(match[1]) : null;
+}
+
+function roleCacheFor(guild) {
+  let cache = roleCaches.get(guild.id);
+  if (!cache || Date.now() - cache.at >= 10 * 60_000) {
+    cache = { at: Date.now(), roles: new Map() };
+    roleCaches.set(guild.id, cache);
   }
-  if (roles.size) roleCaches.set(guild.id, { at: Date.now(), roles });
-  return roles;
+  return cache;
+}
+
+async function ensureLevelRole(guild, level) {
+  const cache = roleCacheFor(guild);
+  const known = cache.roles.get(level);
+  if (known && guild.roles.cache.has(known.id)) return known;
+
+  let role = [...guild.roles.cache.values()].find(
+    (item) => !item.managed && levelRoleNumber(item.name) === level
+  );
+  if (!role) {
+    if (guild.roles.cache.size >= 245) return null;
+    const tier = tierForLevel(level);
+    role = await guild.roles
+      .create({
+        name: `Level ${level}`,
+        colors: { primaryColor: hexToInt(tier.color) },
+        permissions: [],
+        reason: 'Waffle Bot level role'
+      })
+      .catch(() => null);
+  }
+  if (role) cache.roles.set(level, role);
+  return role || null;
+}
+
+// Keeps the next few levels ready so the role list always shows a run like
+// Level 1, Level 2, Level 3 instead of a single role.
+const LOOKAHEAD_LEVELS = 5;
+
+async function ensureLevelRoleRange(guild, upTo) {
+  const target = Math.min(Math.max(1, Math.floor(Number(upTo) || 1)), 125);
+  for (let level = 1; level <= target; level += 1) {
+    if (guild.roles.cache.size >= 245) return;
+    const role = await ensureLevelRole(guild, level);
+    if (!role) return;
+  }
+}
+
+export async function setupLevelRoles(guild) {
+  await ensureLevelRoleRange(guild, 1 + LOOKAHEAD_LEVELS);
 }
 
 function pickXp(min, max) {
@@ -85,13 +120,18 @@ export function rankUpMessage(memberId, level, fromLevel, tier) {
 }
 
 export async function applyLevelUp(guild, member, level, settings, fromLevel = level - 1) {
-  const roles = await ensureLevelRoles(guild);
   const tier = tierForLevel(level);
-  const next = roles.get(tier.level);
+  await ensureLevelRoleRange(guild, level + LOOKAHEAD_LEVELS);
+  const next = await ensureLevelRole(guild, level);
   if (next) {
-    const stale = [...roles.values()].filter((role) => role.id !== next.id);
-    const owned = stale.filter((role) => member.roles?.cache?.has(role.id));
-    if (owned.length) await member.roles.remove(owned, 'Waffle Bot level up').catch(() => null);
+    const stale = [...guild.roles.cache.values()].filter(
+      (role) =>
+        role.id !== next.id &&
+        !role.managed &&
+        levelRoleNumber(role.name) !== null &&
+        member.roles?.cache?.has(role.id)
+    );
+    if (stale.length) await member.roles.remove(stale, 'Waffle Bot level up').catch(() => null);
     if (!member.roles?.cache?.has(next.id)) await member.roles.add(next, 'Waffle Bot level up').catch(() => null);
   }
   if (settings.levels?.announce !== false) {

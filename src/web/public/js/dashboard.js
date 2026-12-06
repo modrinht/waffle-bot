@@ -1428,7 +1428,7 @@ function levelsView() {
   ).join('');
   return `${head(
     'Levels',
-    'Messages, voice time and commands give XP. Members climb one level at a time and earn tier roles automatically.',
+    'Messages, voice time and commands give XP. Members climb one level at a time and earn a role for every level automatically.',
     saveButton('levels')
   )}
   ${demoBanner()}
@@ -1449,9 +1449,9 @@ function levelsView() {
         <div class="foot-actions">${saveButton('levels')}</div>
       </div>
       <div class="card">
-        <div class="card-head"><h3>Tiers</h3><span class="hint">Auto-created roles</span></div>
+        <div class="card-head"><h3>Level roles</h3><span class="hint">One role per level</span></div>
         <div class="tier-grid">${tiers}</div>
-        <span class="help">Every level needs more XP than the last, so ranking up gets harder as you climb. Roles are created on the first level up with these exact names; members only keep their highest tier.</span>
+        <span class="help">Every level gets its own role — <code>Level 1</code>, <code>Level 2</code>, <code>Level 3</code> and so on — colored to match the tier shown above. A role is created the first time someone reaches that level, and each member only keeps the role for their current level.</span>
       </div>
     </div>
     <div>

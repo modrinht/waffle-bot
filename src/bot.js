@@ -50,6 +50,11 @@ async function setupGuild(guild) {
     console.warn(`[setup] member role in ${guild.name}: ${error.message}`);
   }
   try {
+    if (getSettings(guild.id).levels?.enabled) await levels.setupLevelRoles(guild);
+  } catch (error) {
+    console.warn(`[setup] level roles in ${guild.name}: ${error.message}`);
+  }
+  try {
     const emoji = await uploadWaffleEmojis(guild);
     if (emoji.uploaded.length) {
       console.log(`[setup] uploaded ${emoji.uploaded.length} emojis in ${guild.name}`);

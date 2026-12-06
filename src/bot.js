@@ -23,6 +23,7 @@ import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
 import { startJailScheduler } from './features/jail.js';
 import * as levels from './features/levels.js';
+import { startLevelBackupScheduler, restoreLevels } from './features/levelbackup.js';
 import { restoreStickies } from './features/sticky.js';
 import * as logging from './features/logging.js';
 
@@ -38,6 +39,14 @@ export function isBotReady() {
 
 async function setupGuild(guild) {
   ensureGuild(guild.id);
+  try {
+    const restored = await restoreLevels(guild);
+    if (restored.restored) {
+      console.log(`[setup] restored level XP for ${restored.restored} members in ${guild.name}`);
+    }
+  } catch (error) {
+    console.warn(`[setup] level restore in ${guild.name}: ${error.message}`);
+  }
   try {
     const { created } = await ensureWaffleAdminRole(guild);
     if (created) console.log(`[setup] created "Waffle Bot" admin role in ${guild.name}`);
@@ -168,6 +177,7 @@ export async function startBot() {
       startGiveawayScheduler(client);
       startPointsScheduler(client);
       startJailScheduler(client);
+      startLevelBackupScheduler(client);
       await restoreStickies(client);
       console.log('[bot] ready');
     });

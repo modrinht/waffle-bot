@@ -1,6 +1,7 @@
 import { ChannelType } from 'discord.js';
 import { addLevelXp, getLevelRow, getSettings } from '../core/db.js';
 import { hexToInt } from '../core/settings.js';
+import { scheduleLevelBackup } from './levelbackup.js';
 
 export const LEVEL_TIERS = [
   { level: 1, name: '🌱 Level 1 | Rookie', label: '🌱 Rookie', color: '#57F287' },
@@ -14,8 +15,17 @@ export const LEVEL_TIERS = [
   { level: 40, name: '🌞 Level 40 | Legend', label: '🌞 Legend', color: '#57F287' },
   { level: 50, name: '🏆 Level 50 | Champion', label: '🏆 Champion', color: '#EB459E' },
   { level: 100, name: '🪃 Level 100 | Immortal', label: '🪃 Immortal', color: '#F5A623' },
-  { level: 125, name: '🪽 Level 125 | Divine', label: '🪽 Divine', color: '#FEE75C' }
+  { level: 125, name: '🪽 Level 125 | Divine', label: '🪽 Divine', color: '#FEE75C' },
+  { level: 150, name: '🌊 Level 150 | Mythic', label: '🌊 Mythic', color: '#00BFFF' },
+  { level: 200, name: '🌌 Level 200 | Celestial', label: '🌌 Celestial', color: '#9B59B6' },
+  { level: 300, name: '👑 Level 300 | Overlord', label: '👑 Overlord', color: '#F1C40F' },
+  { level: 400, name: '☄️ Level 400 | Cosmic', label: '☄️ Cosmic', color: '#E67E22' },
+  { level: 500, name: '🌠 Level 500 | Starborn', label: '🌠 Starborn', color: '#EB459E' },
+  { level: 750, name: '🔱 Level 750 | Ascended', label: '🔱 Ascended', color: '#57F287' },
+  { level: 1000, name: '🧇 Level 1000 | Waffle God', label: '🧇 Waffle God', color: '#F5A623' }
 ];
+
+export const MAX_LEVEL = 1000;
 
 export function xpForLevel(level) {
   const n = Math.max(1, Math.floor(Number(level) || 1));
@@ -24,7 +34,7 @@ export function xpForLevel(level) {
 
 export function levelForXp(xp) {
   let level = 1;
-  while (level < 500 && xpForLevel(level + 1) <= xp) level += 1;
+  while (level < MAX_LEVEL && xpForLevel(level + 1) <= xp) level += 1;
   return level;
 }
 
@@ -149,7 +159,10 @@ async function grantXp(guild, member, { xp = 0, messages = 0, voiceSeconds = 0 }
   const oldLevel = levelForXp(Number(before?.xp || 0));
   const row = addLevelXp({ guildId: guild.id, userId: member.id, xp, messages, voiceSeconds });
   const newLevel = levelForXp(Number(row?.xp || 0));
-  if (newLevel > oldLevel) await applyLevelUp(guild, member, newLevel, settings, oldLevel);
+  if (newLevel > oldLevel) {
+    await applyLevelUp(guild, member, newLevel, settings, oldLevel);
+    scheduleLevelBackup(guild);
+  }
   return row;
 }
 
@@ -212,17 +225,19 @@ export function levelSummary(row) {
   const xp = Number(row?.xp || 0);
   const level = levelForXp(xp);
   const tier = tierForLevel(level);
-  const nextLevel = level + 1;
-  const nextAt = xpForLevel(nextLevel);
+  const maxed = level >= MAX_LEVEL;
+  const nextLevel = Math.min(MAX_LEVEL, level + 1);
+  const nextAt = maxed ? xpForLevel(MAX_LEVEL) : xpForLevel(nextLevel);
   return {
     xp,
     level,
+    maxLevel: MAX_LEVEL,
     tier: tier.name,
     tierLabel: tier.label,
     tierLevel: tier.level,
     messages: Number(row?.messages || 0),
     voiceSeconds: Number(row?.voice_seconds || 0),
     nextAt,
-    remaining: Math.max(0, nextAt - xp)
+    remaining: maxed ? 0 : Math.max(0, nextAt - xp)
   };
 }

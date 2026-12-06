@@ -1402,7 +1402,14 @@ const LEVEL_TIERS_UI = [
   ['🌞', 40, 'Legend'],
   ['🏆', 50, 'Champion'],
   ['🪃', 100, 'Immortal'],
-  ['🪽', 125, 'Divine']
+  ['🪽', 125, 'Divine'],
+  ['🌊', 150, 'Mythic'],
+  ['🌌', 200, 'Celestial'],
+  ['👑', 300, 'Overlord'],
+  ['☄️', 400, 'Cosmic'],
+  ['🌠', 500, 'Starborn'],
+  ['🔱', 750, 'Ascended'],
+  ['🧇', 1000, 'Waffle God']
 ];
 
 function leaderRows(rows, score, emptyText) {
@@ -1428,7 +1435,7 @@ function levelsView() {
   ).join('');
   return `${head(
     'Levels',
-    'Messages, voice time and commands give XP. Members climb one level at a time and earn a role for every level automatically.',
+    'Messages, voice time and commands give XP. Members climb one level at a time up to level 1000 and earn a role for every level automatically.',
     saveButton('levels')
   )}
   ${demoBanner()}
@@ -1451,7 +1458,7 @@ function levelsView() {
       <div class="card">
         <div class="card-head"><h3>Level roles</h3><span class="hint">One role per level</span></div>
         <div class="tier-grid">${tiers}</div>
-        <span class="help">Every level gets its own role — <code>Level 1</code>, <code>Level 2</code>, <code>Level 3</code> and so on — colored to match the tier shown above. A role is created the first time someone reaches that level, and each member only keeps the role for their current level.</span>
+        <span class="help">Every level gets its own role — <code>Level 1</code>, <code>Level 2</code>, <code>Level 3</code> and so on — colored to match the tier shown above. A role is created the first time someone reaches that level (Discord caps servers at 250 roles), and each member only keeps the role for their current level. Levels are backed up automatically to a private <code>waffle-level-backup</code> channel and restored after a restart, so XP no longer resets.</span>
       </div>
     </div>
     <div>

@@ -800,6 +800,35 @@ export function listLevels(guildId, limit = 25) {
     .all(guildId, Math.min(Math.max(1, Number(limit) || 25), 200));
 }
 
+export function allLevelRows(guildId) {
+  return getDb()
+    .prepare('SELECT user_id, xp, messages, voice_seconds FROM levels WHERE guild_id = ? ORDER BY xp DESC')
+    .all(guildId);
+}
+
+// Restores rows from a Discord-hosted backup without ever lowering progress.
+export function importLevelRows(guildId, rows = []) {
+  const statement = getDb().prepare(
+    `INSERT INTO levels (guild_id, user_id, xp, messages, voice_seconds, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(guild_id, user_id) DO UPDATE SET
+       xp = MAX(levels.xp, excluded.xp),
+       messages = MAX(levels.messages, excluded.messages),
+       voice_seconds = MAX(levels.voice_seconds, excluded.voice_seconds),
+       updated_at = excluded.updated_at`
+  );
+  let count = 0;
+  for (const row of rows) {
+    const userId = String(row?.user_id ?? row?.userId ?? '').trim();
+    if (!userId) continue;
+    const xp = Math.max(0, Math.round(Number(row?.xp) || 0));
+    const messages = Math.max(0, Math.round(Number(row?.messages) || 0));
+    const voiceSeconds = Math.max(0, Math.round(Number(row?.voice_seconds ?? row?.voiceSeconds) || 0));
+    statement.run(guildId, userId, xp, messages, voiceSeconds, Date.now());
+    count += 1;
+  }
+  return count;
+}
+
 /* ---------------- Staff points ---------------- */
 
 export function getPointsRow(guildId, userId) {

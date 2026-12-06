@@ -1,9 +1,13 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
-import { getSettings, saveSettings } from '../core/db.js';
+import { getMeta, getSettings, saveSettings, setMeta } from '../core/db.js';
 import { hexToInt } from '../core/settings.js';
 
 const P = PermissionFlagsBits;
 const REASON = 'Waffle Bot server generator';
+const UNDO_REASON = 'Waffle Bot generator undo';
+
+const undoKey = (guildId) => `generator_undo_${guildId}`;
+const lastKey = (guildId) => `generator_last_${guildId}`;
 
 const STAFF_SEND = [
   P.ViewChannel,
@@ -223,6 +227,288 @@ function channelOverwrites(guild, spec, staffRoleIds) {
   return overwrites;
 }
 
+function overwriteSnapshot(overwrite) {
+  return {
+    id: overwrite.id,
+    type: overwrite.type,
+    allow: overwrite.allow.bitfield.toString(),
+    deny: overwrite.deny.bitfield.toString()
+  };
+}
+
+function roleSnapshot(role) {
+  return {
+    id: role.id,
+    name: role.name,
+    position: role.position,
+    color: role.hexColor,
+    hoist: Boolean(role.hoist),
+    mentionable: Boolean(role.mentionable),
+    permissions: role.permissions.bitfield.toString()
+  };
+}
+
+function channelSnapshot(channel) {
+  return {
+    id: channel.id,
+    name: channel.name,
+    type: channel.type,
+    parentId: channel.parentId || null,
+    position: Number(channel.rawPosition ?? channel.position ?? 0),
+    topic: channel.topic ?? null,
+    nsfw: Boolean(channel.nsfw),
+    rateLimitPerUser: Number(channel.rateLimitPerUser || 0),
+    bitrate: channel.bitrate ?? null,
+    userLimit: Number(channel.userLimit || 0),
+    overwrites: [...channel.permissionOverwrites.cache.values()].map(overwriteSnapshot)
+  };
+}
+
+export function snapshotGuild(guild) {
+  return {
+    createdAt: Date.now(),
+    roles: [...guild.roles.cache.values()]
+      .filter((role) => role.id !== guild.id && !role.managed)
+      .map(roleSnapshot),
+    channels: [...guild.channels.cache.values()].map(channelSnapshot),
+    settings: JSON.parse(JSON.stringify(getSettings(guild.id)))
+  };
+}
+
+export function remapIds(value, map) {
+  if (typeof value === 'string') return map[value] || value;
+  if (Array.isArray(value)) return value.map((item) => remapIds(item, map));
+  if (value && typeof value === 'object') {
+    const output = {};
+    for (const [key, item] of Object.entries(value)) output[key] = remapIds(item, map);
+    return output;
+  }
+  return value;
+}
+
+function isDestructive(options) {
+  return (
+    (options.scope !== 'roles' && !options.keepChannels) ||
+    (options.scope !== 'channels' && !options.keepRoles)
+  );
+}
+
+export function getLastRun(guildId) {
+  try {
+    return JSON.parse(getMeta(lastKey(guildId)) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+export function generatorStatus(guildId) {
+  let undo = null;
+  try {
+    undo = JSON.parse(getMeta(undoKey(guildId)) || 'null');
+  } catch {
+    undo = null;
+  }
+  const last = getLastRun(guildId);
+  return {
+    canUndo: Boolean(undo),
+    undoAt: undo?.at || 0,
+    canRedo: Boolean(last) && !isDestructive(last),
+    lastAt: last?.at || 0,
+    destructive: Boolean(last) && isDestructive(last)
+  };
+}
+
+export async function undoGeneration(guild) {
+  const raw = getMeta(undoKey(guild.id));
+  if (!raw) return { ok: false, reason: 'There is no generator run to undo.' };
+  let undo;
+  try {
+    undo = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: 'The saved generator snapshot is unreadable.' };
+  }
+  const me = guild.members.me;
+  if (!me?.permissions.has(P.ManageChannels) || !me.permissions.has(P.ManageRoles)) {
+    throw new Error('Waffle Bot needs the Manage Channels and Manage Roles permissions.');
+  }
+
+  const errors = [];
+  let removedChannels = 0;
+  let removedRoles = 0;
+  let createdChannels = 0;
+  let createdRoles = 0;
+
+  const doomedChannels = (undo.createdChannelIds || [])
+    .map((id) => guild.channels.cache.get(id))
+    .filter(Boolean)
+    .sort((a, b) => Number(a.type === ChannelType.GuildCategory) - Number(b.type === ChannelType.GuildCategory));
+  await mapLimit(doomedChannels, 5, async (channel) => {
+    try {
+      await channel.delete(UNDO_REASON);
+      removedChannels += 1;
+    } catch (error) {
+      errors.push(`Channel ${channel.name}: ${error.message}`);
+    }
+  });
+
+  const myHighest = me.roles.highest.position;
+  const doomedRoles = (undo.createdRoleIds || [])
+    .map((id) => guild.roles.cache.get(id))
+    .filter((role) => role && !role.managed && role.position < myHighest);
+  await mapLimit(doomedRoles, 5, async (role) => {
+    try {
+      await role.delete(UNDO_REASON);
+      removedRoles += 1;
+    } catch (error) {
+      errors.push(`Role ${role.name}: ${error.message}`);
+    }
+  });
+
+  const roleMap = new Map();
+  const roleSpecs = [...(undo.before?.roles || [])].sort((a, b) => a.position - b.position);
+  for (const spec of roleSpecs) {
+    const existing = guild.roles.cache.get(spec.id);
+    if (existing) {
+      roleMap.set(spec.id, existing.id);
+      continue;
+    }
+    const base = {
+      name: spec.name,
+      colors: { primaryColor: Number.parseInt(String(spec.color || '#000000').replace('#', ''), 16) || 0 },
+      hoist: spec.hoist,
+      mentionable: spec.mentionable,
+      reason: UNDO_REASON
+    };
+    try {
+      let role;
+      try {
+        role = await guild.roles.create({ ...base, permissions: BigInt(spec.permissions || '0') });
+      } catch {
+        role = await guild.roles.create({ ...base, permissions: [] });
+        errors.push(`Role ${spec.name}: recreated without permissions (above the bot)`);
+      }
+      roleMap.set(spec.id, role.id);
+      createdRoles += 1;
+    } catch (error) {
+      errors.push(`Role ${spec.name}: ${error.message}`);
+    }
+  }
+
+  const positions = roleSpecs
+    .map((spec) => ({ role: roleMap.get(spec.id), position: spec.position }))
+    .filter((entry) => entry.role);
+  if (positions.length) {
+    await guild.roles.setPositions(positions).catch((error) => errors.push(`Role order: ${error.message}`));
+  }
+
+  const channelMap = new Map();
+  const channelSpecs = [...(undo.before?.channels || [])];
+  const overwritesFor = (list = []) =>
+    list
+      .map((overwrite) => {
+        if (Number(overwrite.type) === 0) {
+          if (overwrite.id === guild.id) return { id: guild.id, allow: BigInt(overwrite.allow), deny: BigInt(overwrite.deny) };
+          const mapped = roleMap.get(overwrite.id);
+          if (!mapped) return null;
+          return { id: mapped, allow: BigInt(overwrite.allow), deny: BigInt(overwrite.deny) };
+        }
+        if (overwrite.id !== guild.members.me.id && !guild.members.cache.has(overwrite.id)) return null;
+        return { id: overwrite.id, allow: BigInt(overwrite.allow), deny: BigInt(overwrite.deny) };
+      })
+      .filter(Boolean);
+
+  const createChannel = async (spec, parent) => {
+    const options = {
+      name: spec.name,
+      type: spec.type,
+      position: spec.position,
+      permissionOverwrites: overwritesFor(spec.overwrites),
+      reason: UNDO_REASON
+    };
+    if (parent) options.parent = parent;
+    if ([ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum].includes(spec.type)) {
+      if (spec.topic) options.topic = spec.topic;
+      options.nsfw = spec.nsfw;
+      options.rateLimitPerUser = spec.rateLimitPerUser;
+    }
+    if ([ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(spec.type)) {
+      if (spec.bitrate) options.bitrate = spec.bitrate;
+      options.userLimit = spec.userLimit;
+    }
+    const channel = await guild.channels.create(options);
+    channelMap.set(spec.id, channel.id);
+    createdChannels += 1;
+    return channel;
+  };
+
+  const categories = channelSpecs
+    .filter((spec) => spec.type === ChannelType.GuildCategory)
+    .sort((a, b) => a.position - b.position);
+  const others = channelSpecs
+    .filter((spec) => spec.type !== ChannelType.GuildCategory)
+    .sort((a, b) => a.position - b.position);
+
+  for (const spec of categories) {
+    const existing = guild.channels.cache.get(spec.id);
+    if (existing) {
+      channelMap.set(spec.id, existing.id);
+      continue;
+    }
+    try {
+      await createChannel(spec, null);
+    } catch (error) {
+      errors.push(`Category ${spec.name}: ${error.message}`);
+    }
+  }
+
+  for (const spec of others) {
+    const existing = guild.channels.cache.get(spec.id);
+    if (existing) {
+      channelMap.set(spec.id, existing.id);
+      continue;
+    }
+    const parent = spec.parentId ? channelMap.get(spec.parentId) : null;
+    try {
+      await createChannel(spec, parent);
+    } catch (error) {
+      errors.push(`Channel ${spec.name}: ${error.message}`);
+    }
+  }
+
+  for (const spec of [...categories, ...others]) {
+    const currentId = channelMap.get(spec.id);
+    if (!currentId || currentId === spec.id) continue;
+    const channel = guild.channels.cache.get(currentId);
+    if (channel) await channel.setPosition(spec.position).catch(() => null);
+  }
+
+  const idMap = {};
+  for (const [oldId, newId] of roleMap) if (oldId !== newId) idMap[oldId] = newId;
+  for (const [oldId, newId] of channelMap) if (oldId !== newId) idMap[oldId] = newId;
+
+  if (undo.before?.settings) {
+    try {
+      saveSettings(guild.id, remapIds(undo.before.settings, idMap));
+    } catch (error) {
+      errors.push(`Settings: ${error.message}`);
+    }
+  }
+
+  setMeta(undoKey(guild.id), '');
+
+  return {
+    ok: true,
+    removedChannels,
+    removedRoles,
+    createdChannels,
+    createdRoles,
+    restoredChannels: channelMap.size,
+    restoredRoles: roleMap.size,
+    errors: errors.slice(0, 20),
+    errorCount: errors.length
+  };
+}
+
 export async function generateServer(guild, { scope = 'all', keepChannels = false, keepRoles = false } = {}) {
   const startedAt = Date.now();
   const me = guild.members.me;
@@ -236,6 +522,8 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
   const doChannels = scope !== 'roles';
   const doRoles = scope !== 'channels';
   const settings = JSON.parse(JSON.stringify(getSettings(guild.id)));
+  const before = snapshotGuild(guild);
+  before.settings = JSON.parse(JSON.stringify(settings));
 
   const errors = [];
   let deletedChannelCount = 0;
@@ -244,6 +532,8 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
   let keptRoles = 0;
   let createdChannelCount = 0;
   let createdRoleCount = 0;
+  const createdChannelIds = [];
+  const createdRoleIds = [];
 
   if (doChannels && !keepChannels) {
     const channels = [...guild.channels.cache.values()].sort(
@@ -292,6 +582,7 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
         reason: REASON
       });
       createdRoleCount += 1;
+      createdRoleIds.push(role.id);
       return { index, id: role.id, name: role.name, spec, created: true };
     } catch (error) {
       errors.push(`Role ${spec.name}: ${error.message}`);
@@ -335,6 +626,7 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
         reason: REASON
       });
       createdChannelCount += 1;
+      createdChannelIds.push(category.id);
       createdCategories.push({ spec, category });
     } catch (error) {
       errors.push(`Category ${spec.name}: ${error.message}`);
@@ -374,6 +666,7 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
             reason: REASON
           });
           createdChannelCount += 1;
+          createdChannelIds.push(channel.id);
           map[channelSpec.key] = channel.id;
         } catch (error) {
           errors.push(`Channel ${channelSpec.name}: ${error.message}`);
@@ -448,6 +741,20 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
     channelIds: [map['staff-chat'] || settings.ai?.channelIds?.[0]].filter(Boolean)
   };
   saveSettings(guild.id, settings);
+
+  setMeta(
+    undoKey(guild.id),
+    JSON.stringify({
+      at: Date.now(),
+      before,
+      createdChannelIds,
+      createdRoleIds
+    })
+  );
+  setMeta(
+    lastKey(guild.id),
+    JSON.stringify({ scope, keepChannels, keepRoles, at: Date.now() })
+  );
 
   return {
     scope,

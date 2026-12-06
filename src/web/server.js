@@ -39,7 +39,7 @@ import { postNotifierPanel } from '../features/notifier.js';
 import { postWafflepotPanel } from '../features/honeypot.js';
 import { postDonutStatsPanel } from '../features/donutstats.js';
 import { ensureFeatureChannels } from '../features/channels.js';
-import { generateServer } from '../features/generator.js';
+import { generateServer, generatorStatus, getLastRun, undoGeneration } from '../features/generator.js';
 import { syncGuildStickies } from '../features/sticky.js';
 import { commands } from '../commands/index.js';
 import { welcomePayload } from '../core/panels.js';
@@ -630,6 +630,7 @@ export function createApp() {
         levels,
         points: listPoints(id, { week: false, limit: 50 }),
         pointsWeek: listPoints(id, { week: true, limit: 50 }),
+        generator: demo ? { canUndo: false, canRedo: false } : generatorStatus(id),
         demo
       });
     })
@@ -952,6 +953,48 @@ export function createApp() {
         });
       }
       const result = await generateServer(guild, { scope, keepChannels, keepRoles });
+      res.json({ ok: true, ...result });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/generator/undo',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const result = await undoGeneration(guild);
+      if (!result.ok) return res.status(400).json({ error: result.reason });
+      res.json(result);
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/generator/redo',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot first.' });
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      const last = getLastRun(req.params.id);
+      if (!last) return res.status(400).json({ error: 'There is no generator run to repeat.' });
+      const destructive =
+        (last.scope !== 'roles' && !last.keepChannels) || (last.scope !== 'channels' && !last.keepRoles);
+      if (destructive) {
+        return res.status(400).json({
+          error: 'The last run deleted channels or roles. Use Run generator with DELETE-ALL to repeat it.'
+        });
+      }
+      const result = await generateServer(guild, {
+        scope: last.scope,
+        keepChannels: last.keepChannels,
+        keepRoles: last.keepRoles
+      });
       res.json({ ok: true, ...result });
     })
   );

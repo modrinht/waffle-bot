@@ -983,6 +983,24 @@ select:focus {
   color: #c4b6a4;
 }
 
+.gen-history {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed #332415;
+}
+
+.gen-history .hint {
+  flex: 1;
+  min-width: 220px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted-2);
+}
+
 .q-row input,
 .q-row select {
   border-color: #3a2a1b;

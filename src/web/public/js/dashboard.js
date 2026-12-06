@@ -1335,6 +1335,18 @@ function generatorView() {
     )
     .join('');
   const roles = GENERATOR_PLAN.roles.map((role) => `<span class="gen-role">${esc(role)}</span>`).join('');
+  const gen = state.data?.generator || {};
+  const history = `<div class="gen-history">
+    <button type="button" class="btn" data-action="generator-undo"${gen.canUndo ? '' : ' disabled'}>Undo last run</button>
+    <button type="button" class="btn" data-action="generator-redo"${gen.canRedo ? '' : ' disabled'}>Redo</button>
+    <span class="hint">${
+      gen.canUndo
+        ? `Snapshot from ${esc(fullDate(gen.undoAt))}. Undo removes what the last run created and puts the previous layout back.`
+        : gen.destructive
+          ? 'The last run deleted items, so it cannot be redone from the dashboard.'
+          : 'Run the generator once to enable undo.'
+    }</span>
+  </div>`;
 
   return `${head('Server generator', 'Rebuild channels and roles from the preset, or only fill in what is missing.', '')}
   ${demoBanner()}
@@ -1352,7 +1364,7 @@ function generatorView() {
         <label class="check"><input type="checkbox" id="gen-keep-roles" checked><span>Keep existing roles</span></label>
       </div>
     </div>
-    <div class="security-note" style="margin-top:12px">With both keep boxes checked nothing is deleted. Uncheck one to delete those items first — that needs the DELETE-ALL confirmation below and cannot be undone.</div>
+    <div class="security-note" style="margin-top:12px">With both keep boxes checked nothing is deleted. Uncheck one to delete those items first — that needs the DELETE-ALL confirmation below. If you don't like the result, use <strong>Undo last run</strong> to restore the previous layout.</div>
     <div class="legend-row">
       <span class="gen-chip gen-read">read-only</span>
       <span class="gen-chip gen-chat">chat</span>
@@ -1361,6 +1373,7 @@ function generatorView() {
     </div>
     <div class="field"><label>Type <code>DELETE-ALL</code> to confirm deletions</label><input id="gen-confirm" autocomplete="off" placeholder="Only needed when deleting" maxlength="20"></div>
     <div class="foot-actions"><button type="button" class="btn btn-primary" data-action="generate-server">Run generator</button></div>
+    ${history}
   </div>
   <div class="grid-2">
     <div class="card">
@@ -2591,7 +2604,7 @@ document.addEventListener('click', async (event) => {
         const confirm = ($('gen-confirm')?.value || '').trim();
         if (destructive) {
           if (confirm !== 'DELETE-ALL') throw new Error('Type DELETE-ALL in the confirmation box first.');
-          if (!window.confirm('Delete the selected channels and/or roles and rebuild from the plan? This cannot be undone.')) break;
+          if (!window.confirm('Delete the selected channels and/or roles and rebuild from the plan? You can restore the previous layout afterwards with Undo last run.')) break;
         }
         const result = await api(`/api/guilds/${state.guildId}/generate`, {
           method: 'POST',
@@ -2608,6 +2621,35 @@ document.addEventListener('click', async (event) => {
         if (result.createdRoles) parts.push(`created ${result.createdRoles} roles`);
         toast(
           `Generator finished${seconds} — ${parts.join(', ')}${result.errorCount ? ` · ${result.errorCount} skipped` : ''}.`
+        );
+        break;
+      }
+      case 'generator-undo': {
+        if (
+          !window.confirm(
+            'Undo the last generator run?\n\nThis removes the channels and roles that run created, rebuilds your previous channels and roles, and restores the settings from before the run.\n\nMessages in generated channels and role assignments cannot be recovered. Continue?'
+          )
+        ) {
+          break;
+        }
+        const result = await api(`/api/guilds/${state.guildId}/generator/undo`, {
+          method: 'POST',
+          body: JSON.stringify({})
+        });
+        await openGuild(state.guildId);
+        toast(
+          `Undone — removed ${result.removedChannels} channels and ${result.removedRoles} roles, restored ${result.createdChannels} channels and ${result.createdRoles} roles${result.errorCount ? ` · ${result.errorCount} skipped` : ''}.`
+        );
+        break;
+      }
+      case 'generator-redo': {
+        const result = await api(`/api/guilds/${state.guildId}/generator/redo`, {
+          method: 'POST',
+          body: JSON.stringify({})
+        });
+        await openGuild(state.guildId);
+        toast(
+          `Generator re-ran — created ${result.createdChannels} channels and ${result.createdRoles} roles${result.errorCount ? ` · ${result.errorCount} skipped` : ''}.`
         );
         break;
       }

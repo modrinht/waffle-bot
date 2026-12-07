@@ -144,6 +144,9 @@ export async function pickGiveawayChannel(guild, settings, { explicit = null, cu
   const explicitChannel = explicit && typeof explicit === 'object' ? explicit : await resolve(explicit);
   if (isUsableChannel(explicitChannel)) return explicitChannel;
 
+  // A giveaway stays where it was started, so the command channel wins over any saved default.
+  if (isUsableChannel(current)) return current;
+
   const configured = await resolve(settings?.giveaways?.channelId);
   if (isUsableChannel(configured) && !GENERIC_ANNOUNCEMENT.test(configured.name || '')) return configured;
 
@@ -157,7 +160,6 @@ export async function pickGiveawayChannel(guild, settings, { explicit = null, cu
     }
   }
   if (best) return best.channel;
-  if (isUsableChannel(current)) return current;
   if (isUsableChannel(configured)) return configured;
   return null;
 }

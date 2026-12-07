@@ -880,7 +880,7 @@ function giveawaysView() {
 
   return `${head(
     'Giveaways',
-    'Start a giveaway here or with /giveaway. Both post into a giveaway channel, never into plain announcements.',
+    'Start a giveaway here or with /giveaway. Both stay in the channel you start them in.',
     `<button type="button" class="btn btn-ghost" data-action="refresh-data">Refresh</button>${saveButton('giveaways')}`
   )}
   ${demoBanner()}

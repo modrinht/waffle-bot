@@ -25,7 +25,14 @@ import {
 import { giveawayComponents, giveawayEmbed, vouchMessagePayload } from '../core/panels.js';
 import { renderEmoji } from '../core/assets.js';
 import { renderTrustCard } from '../core/cards.js';
-import { durationToMs, hexToInt, isDuration, ORANGE } from '../core/settings.js';
+import {
+  durationToMs,
+  hexToInt,
+  isDuration,
+  MAX_GIVEAWAY_MS,
+  MIN_GIVEAWAY_MS,
+  ORANGE
+} from '../core/settings.js';
 import { truncate } from '../core/templates.js';
 import { env } from '../core/env.js';
 import { resolveTarget } from './vouches.js';
@@ -44,7 +51,7 @@ export const COMMANDS = [
   { key: 'scamvouch', names: ['scamvouch', 'scam'], usage: 'scamvouch @user [reason]', help: 'Reports a scam vouch.' },
   { key: 'unvouch', names: ['unvouch'], usage: 'unvouch @user', help: 'Removes your vouch for a member.' },
   { key: 'check', names: ['check'], usage: 'check [@user]', help: 'Shows a trust card with vouch counts.' },
-  { key: 'giveaway', names: ['giveaway', 'gw'], usage: 'giveaway <title> | [prize] | [winners] | [4d] | [winner id]', help: 'Starts a giveaway with the Enter button. Add a user ID to pre-choose the winner.' },
+  { key: 'giveaway', names: ['giveaway', 'gw'], usage: 'giveaway <title> | [prize] | [winners] | [4d] | [winner id]', help: 'Starts a giveaway with the Enter button. Time runs from `10s` to `1mo` (also `30m`, `12h`, `4d`). Add a user ID to pre-choose the winner.' },
   { key: 'stats', names: ['stats', 'donutstats'], usage: 'stats <ign>', help: 'Shows a DonutSMP player card.' },
   { key: 'prefix', names: ['prefix'], usage: 'prefix', help: 'Shows the current prefix.' },
   { key: 'waffle', names: ['waffle', 'dashboard'], usage: 'waffle', help: 'Links the dashboard and support server.' },
@@ -286,8 +293,8 @@ async function giveawayCommand(message, { text }, settings) {
   const duration = isDuration(rawDuration) ? rawDuration : settings.giveaways.defaultDuration || '4d';
   if (winners < 1 || winners > 20) return notice(message, 'Winners must be a number between 1 and 20.');
   const ms = durationToMs(duration);
-  if (ms < 60_000 || ms > 30 * 86_400_000) {
-    return notice(message, 'Duration must be between 1 minute and 30 days (like `30m`, `12h`, `4d`).');
+  if (ms < MIN_GIVEAWAY_MS || ms > MAX_GIVEAWAY_MS) {
+    return notice(message, 'Duration must be between 10 seconds and 1 month (like `10s`, `30m`, `4d`, `1mo`).');
   }
   const presetWinner = await resolvePresetWinner(message.guild, parts[4]);
   if (presetWinner.error) return notice(message, presetWinner.error, 12_000);

@@ -28,7 +28,13 @@ import {
   saveSettings,
   setMeta
 } from '../core/db.js';
-import { EMOJI_NAMES, durationToMs, isDuration } from '../core/settings.js';
+import {
+  EMOJI_NAMES,
+  durationToMs,
+  isDuration,
+  MAX_GIVEAWAY_MS,
+  MIN_GIVEAWAY_MS
+} from '../core/settings.js';
 import { ensureWaffleAdminRole, uploadWaffleEmojis } from '../core/assets.js';
 import { sendBroadcast } from '../features/webhook.js';
 import { postTicketPanel } from '../features/tickets.js';
@@ -906,11 +912,11 @@ export function createApp() {
         .trim()
         .toLowerCase();
       if (!isDuration(duration)) {
-        return res.status(400).json({ error: 'Duration must look like 30m, 12h or 4d.' });
+        return res.status(400).json({ error: 'Duration must look like 10s, 30m, 12h, 4d or 1mo.' });
       }
       const ms = durationToMs(duration);
-      if (ms < 60_000 || ms > 30 * 86_400_000) {
-        return res.status(400).json({ error: 'Duration must be between 1 minute and 30 days.' });
+      if (ms < MIN_GIVEAWAY_MS || ms > MAX_GIVEAWAY_MS) {
+        return res.status(400).json({ error: 'Duration must be between 10 seconds and 1 month.' });
       }
       const channel = await pickGiveawayChannel(guild, settings, { explicit: req.body?.channelId });
       if (!channel?.isTextBased?.()) {

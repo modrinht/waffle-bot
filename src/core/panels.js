@@ -255,7 +255,8 @@ export function welcomePayload(member, settings) {
 }
 
 function durationLabel(ms) {
-  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))}s`;
+  const minutes = Math.round(ms / 60_000);
   if (minutes % 1440 === 0) return `${minutes / 1440}d`;
   if (minutes % 60 === 0) return `${minutes / 60}h`;
   return `${minutes}m`;

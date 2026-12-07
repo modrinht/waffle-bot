@@ -895,7 +895,7 @@ function giveawaysView() {
         </div>
         <div class="grid-2">
           <div class="field"><label>Winners</label><input id="gw-winners" type="number" min="1" max="20" value="1" /></div>
-          <div class="field"><label>Ends in</label><input id="gw-duration" placeholder="4d" value="${esc(state.settings.giveaways.defaultDuration || '4d')}" /><span class="help">m = minutes, h = hours, d = days.</span></div>
+          <div class="field"><label>Ends in</label><input id="gw-duration" placeholder="4d" value="${esc(state.settings.giveaways.defaultDuration || '4d')}" /><span class="help">s = seconds, m = minutes, h = hours, d = days, mo = months. 10s to 1mo.</span></div>
         </div>
         <div class="field"><label>Channel</label><select id="gw-channel">${channelOptions(giveawayChannelDefault())}</select></div>
         <div class="field"><label>Preset winner user ID (optional)</label><input id="gw-winner" placeholder="Leave empty for a random winner" maxlength="20" /><span class="help">Right-click the member in Discord → Copy User ID.</span></div>
@@ -910,7 +910,7 @@ function giveawaysView() {
           <div class="field"><label>Title emoji</label>${emojiSelect('giveaways.emoji', state.settings.giveaways.emoji)}</div>
         </div>
         <div class="grid-2">
-          ${inputField('Default duration', 'giveaways.defaultDuration', { placeholder: '4d', help: 'm = minutes, h = hours, d = days.' })}
+          ${inputField('Default duration', 'giveaways.defaultDuration', { placeholder: '4d', help: 's = seconds, m = minutes, h = hours, d = days, mo = months. 10s to 1mo.' })}
           <div class="field"><label>Ping role</label>${roleSelect('giveaways.pingRoleId', state.settings.giveaways.pingRoleId, 'Do not ping')}</div>
         </div>
         <div class="field"><label>Giveaway channel</label>${channelSelect('giveaways.channelId', giveawayChannelDefault(), { noneLabel: 'Auto-create 📢︱announcements' })}<span class="help">/giveaway posts here. The bot skips plain announcements when the server has a giveaway channel.</span></div>
@@ -1095,7 +1095,7 @@ function prefixView() {
     { key: 'scamvouch', usage: 'scamvouch @user [reason]', desc: 'Posts a scam vouch.' },
     { key: 'unvouch', usage: 'unvouch @user', desc: 'Removes your vouch for that member.' },
     { key: 'check', usage: 'check [@user]', desc: 'Shows the trust card with vouch and scam counts.' },
-    { key: 'giveaway', usage: 'giveaway <title> | [prize] | [winners] | [4d] | [winner id]', desc: 'Starts a giveaway with the Enter button. The last part pre-chooses a winner by user ID.' },
+    { key: 'giveaway', usage: 'giveaway <title> | [prize] | [winners] | [4d] | [winner id]', desc: 'Starts a giveaway with the Enter button. Time runs from 10s to 1mo. The last part pre-chooses a winner by user ID.' },
     { key: 'stats', usage: 'stats <ign>', desc: 'Shows the DonutSMP card for that username.' },
     { key: 'points', usage: 'points [@user] · points add|remove @user 5', desc: 'Shows levels and staff points, or changes points (Manage Server).' },
     { key: 'mute', usage: 'mute @user [10m] <reason>', desc: 'Times a member out and gives the Muted role. Accepts 67s, 10m, 2h or 1d. Reason required.' },

@@ -400,7 +400,10 @@ const emojiName = (value, fallback = '') => {
   return fallback;
 };
 
-const DURATION = /^(\d{1,3})(m|h|d)$/i;
+const DURATION = /^(\d{1,4})(mo|s|m|h|d)$/i;
+const DURATION_UNITS = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000, mo: 30 * 86_400_000 };
+export const MIN_GIVEAWAY_MS = 10_000;
+export const MAX_GIVEAWAY_MS = 30 * 86_400_000;
 
 function sanitizeQuestion(raw, index) {
   const style = raw?.style === 'paragraph' ? 'paragraph' : 'short';
@@ -547,7 +550,7 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
   settings.giveaways = {
     color: color(g.color),
     emoji: emojiName(g.emoji, 'waffle_gift'),
-    defaultDuration: DURATION.test(g.defaultDuration || '') ? String(g.defaultDuration).toLowerCase() : '4d',
+    defaultDuration: durationOrDefault(g.defaultDuration),
     pingRoleId: snowflake(g.pingRoleId),
     channelId: snowflake(g.channelId)
   };
@@ -680,7 +683,12 @@ export function isDuration(value) {
 export function durationToMs(value) {
   const match = String(value || '').match(DURATION);
   if (!match) return 0;
-  const amount = Number(match[1]);
-  const unit = match[2].toLowerCase();
-  return amount * (unit === 'm' ? 60_000 : unit === 'h' ? 3_600_000 : 86_400_000);
+  return Number(match[1]) * (DURATION_UNITS[match[2].toLowerCase()] || 0);
+}
+
+function durationOrDefault(raw) {
+  const value = String(raw || '').toLowerCase();
+  if (!DURATION.test(value)) return '4d';
+  const ms = durationToMs(value);
+  return ms >= MIN_GIVEAWAY_MS && ms <= MAX_GIVEAWAY_MS ? value : '4d';
 }

@@ -25,7 +25,13 @@ import {
   setGiveawayMessage,
   setGiveawayWinners
 } from '../core/db.js';
-import { durationToMs, hexToInt, isDuration } from '../core/settings.js';
+import {
+  durationToMs,
+  hexToInt,
+  isDuration,
+  MAX_GIVEAWAY_MS,
+  MIN_GIVEAWAY_MS
+} from '../core/settings.js';
 import { giveawayComponents, giveawayEmbed, giveawayWinnersPayload } from '../core/panels.js';
 import { renderEmoji } from '../core/assets.js';
 import { truncate } from '../core/templates.js';
@@ -193,13 +199,16 @@ export async function handleModal(interaction) {
   }
   if (!isDuration(duration)) {
     return interaction.reply({
-      content: 'Duration must look like `30m`, `12h` or `4d` (max 30 days).',
+      content: 'Duration must look like `10s`, `30m`, `12h`, `4d` or `1mo` (10 seconds to 1 month).',
       flags: MessageFlags.Ephemeral
     });
   }
   const ms = durationToMs(duration);
-  if (ms < 60_000 || ms > 30 * 86_400_000) {
-    return interaction.reply({ content: 'Duration must be between 1 minute and 30 days.', flags: MessageFlags.Ephemeral });
+  if (ms < MIN_GIVEAWAY_MS || ms > MAX_GIVEAWAY_MS) {
+    return interaction.reply({
+      content: 'Duration must be between 10 seconds and 1 month (like `10s`, `30m`, `4d`, `1mo`).',
+      flags: MessageFlags.Ephemeral
+    });
   }
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });

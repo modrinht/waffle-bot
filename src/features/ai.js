@@ -12,7 +12,12 @@ import {
   saveAiHistory,
   setGiveawayMessage
 } from '../core/db.js';
-import { durationToMs, isDuration } from '../core/settings.js';
+import {
+  durationToMs,
+  isDuration,
+  MAX_GIVEAWAY_MS,
+  MIN_GIVEAWAY_MS
+} from '../core/settings.js';
 import { giveawayComponents, giveawayEmbed } from '../core/panels.js';
 import { jailMember, releaseJail } from './jail.js';
 import { pickGiveawayChannel, resolvePresetWinner } from './giveaways.js';
@@ -183,6 +188,10 @@ function permissionBits(names) {
 
 function giveawayDuration(value) {
   const raw = String(value || '').trim().toLowerCase().replace(/\s+/g, '');
+  const seconds = raw.match(/^(\d+)(s|sec|secs|second|seconds)$/);
+  if (seconds) return `${seconds[1]}s`;
+  const months = raw.match(/^(\d+)(mo|mon|mons|month|months)$/);
+  if (months) return `${months[1]}mo`;
   const friendly = raw.match(/^(\d+)(m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)$/);
   if (friendly) {
     const unit = friendly[2][0] === 'm' ? 'm' : friendly[2][0] === 'h' ? 'h' : 'd';
@@ -723,7 +732,7 @@ export const TOOLS = [
           prize: { type: 'string', description: 'What the winner gets' },
           title: { type: 'string', description: 'Optional giveaway title, defaults to "Giveaway"' },
           winners: { type: 'number', description: 'How many winners, 1 to 20 (default 1)' },
-          duration: { type: 'string', description: 'How long it runs: 30m, 12h, 2d, "2 days" (1 minute to 30 days, default 1 day)' },
+          duration: { type: 'string', description: 'How long it runs: 10s, 30m, 12h, 2d, 1mo, "2 days" (10 seconds to 1 month, default 1 day)' },
           winner_id: {
             type: 'string',
             description: 'Optional user ID the host wants to win no matter what (preset winner)'
@@ -1423,7 +1432,7 @@ export async function executeTool(name, args = {}, guild, actor, { staff = true,
       const winners = Math.min(20, Math.max(1, Math.round(Number(args.winners) || 1)));
       const duration = giveawayDuration(args.duration || settings.giveaways?.defaultDuration || '1d');
       const ms = duration ? durationToMs(duration) : 0;
-      if (!duration || ms < 60_000 || ms > 30 * 86_400_000) {
+      if (!duration || ms < MIN_GIVEAWAY_MS || ms > MAX_GIVEAWAY_MS) {
         return { error: 'invalid_duration' };
       }
       let forcedWinner = null;

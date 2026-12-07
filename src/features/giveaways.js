@@ -285,9 +285,6 @@ export async function handleButton(interaction) {
     if (joined) {
       removeEntry(id, interaction.user.id);
     } else {
-      if (giveaway.host_id === interaction.user.id) {
-        return interaction.reply({ content: 'You are hosting this giveaway, so you cannot enter.', flags: MessageFlags.Ephemeral });
-      }
       addEntry(id, interaction.user.id);
     }
     scheduleCountRefresh(interaction.client, id);

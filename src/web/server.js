@@ -32,7 +32,12 @@ import { EMOJI_NAMES, durationToMs, isDuration } from '../core/settings.js';
 import { ensureWaffleAdminRole, uploadWaffleEmojis } from '../core/assets.js';
 import { sendBroadcast } from '../features/webhook.js';
 import { postTicketPanel } from '../features/tickets.js';
-import { endGiveaway, rerollGiveaway, resolvePresetWinner } from '../features/giveaways.js';
+import {
+  endGiveaway,
+  pickGiveawayChannel,
+  rerollGiveaway,
+  resolvePresetWinner
+} from '../features/giveaways.js';
 import { levelSummary } from '../features/levels.js';
 import { postPromotionPanel, weekKey } from '../features/points.js';
 import { aiReady, clearHistory, runAssistant } from '../features/ai.js';
@@ -600,12 +605,18 @@ export function createApp() {
       const settings = getSettings(id);
       const demo = Boolean(req.session.demo);
       let meta;
+      let giveawayChannelId = '';
       if (demo) {
         meta = demoMeta();
+        giveawayChannelId = settings.giveaways.channelId || '';
       } else {
         const client = getClient();
         const guild = client?.guilds?.cache?.get(id);
         meta = guildMeta(guild);
+        if (guild) {
+          const picked = await pickGiveawayChannel(guild, settings);
+          giveawayChannelId = picked?.id || '';
+        }
       }
       const giveaways = listGiveaways(id).map((giveaway) => ({
         id: giveaway.id,
@@ -633,6 +644,7 @@ export function createApp() {
           botPresent: demo ? true : Boolean(getClient()?.guilds?.cache?.has(id))
         },
         settings,
+        giveawayChannelId,
         meta,
         stats: guildStats(id),
         giveaways,
@@ -900,8 +912,7 @@ export function createApp() {
       if (ms < 60_000 || ms > 30 * 86_400_000) {
         return res.status(400).json({ error: 'Duration must be between 1 minute and 30 days.' });
       }
-      const channelId = String(req.body?.channelId || settings.giveaways.channelId || '').trim();
-      const channel = channelId ? await guild.channels.fetch(channelId).catch(() => null) : null;
+      const channel = await pickGiveawayChannel(guild, settings, { explicit: req.body?.channelId });
       if (!channel?.isTextBased?.()) {
         return res.status(400).json({ error: 'Pick a text channel for the giveaway.' });
       }

@@ -108,6 +108,60 @@ export async function openGiveawayModal(interaction) {
 
 const SNOWFLAKE = /^\d{17,20}$/;
 
+const GIVEAWAY_SEPARATORS = /[|┃︱]/;
+const NAME_EMOJI = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+const GENERIC_ANNOUNCEMENT = /announc/i;
+
+export function giveawayChannelRank(name) {
+  const core = String(name || '')
+    .split(GIVEAWAY_SEPARATORS)
+    .pop()
+    .replace(NAME_EMOJI, ' ')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (/^giveaways$/.test(core)) return 100;
+  if (/giveaways$/.test(core)) return 90;
+  if (/giveaway$/.test(core)) return 80;
+  if (/giveaway/.test(core)) return 70;
+  if (/(drops?|gifts?)$/.test(core)) return 40;
+  return 0;
+}
+
+function isUsableChannel(channel) {
+  return Boolean(channel?.isTextBased?.());
+}
+
+export async function pickGiveawayChannel(guild, settings, { explicit = null, current = null } = {}) {
+  const resolve = async (value) => {
+    const key = String(value || '').trim();
+    if (!key || !guild?.channels) return null;
+    const cached = guild.channels.cache?.get?.(key);
+    if (cached) return cached;
+    return (await guild.channels.fetch?.(key)?.catch?.(() => null)) || null;
+  };
+
+  const explicitChannel = explicit && typeof explicit === 'object' ? explicit : await resolve(explicit);
+  if (isUsableChannel(explicitChannel)) return explicitChannel;
+
+  const configured = await resolve(settings?.giveaways?.channelId);
+  if (isUsableChannel(configured) && !GENERIC_ANNOUNCEMENT.test(configured.name || '')) return configured;
+
+  let best = null;
+  for (const channel of guild?.channels?.cache?.values?.() || []) {
+    if (channel.type !== ChannelType.GuildText) continue;
+    const rank = giveawayChannelRank(channel.name);
+    if (!rank) continue;
+    if (!best || rank > best.rank || (rank === best.rank && (channel.position ?? 0) < (best.channel.position ?? 0))) {
+      best = { rank, channel };
+    }
+  }
+  if (best) return best.channel;
+  if (isUsableChannel(current)) return current;
+  if (isUsableChannel(configured)) return configured;
+  return null;
+}
+
 export async function resolvePresetWinner(guild, raw) {
   const id = String(raw || '').trim().replace(/^<@!?(\d+)>$/, '$1');
   if (!id) return { userId: null };
@@ -149,10 +203,7 @@ export async function handleModal(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   const guild = interaction.guild;
-  const configured = settings.giveaways.channelId
-    ? await guild.channels.fetch(settings.giveaways.channelId).catch(() => null)
-    : null;
-  const channel = configured?.isTextBased?.() ? configured : interaction.channel;
+  const channel = await pickGiveawayChannel(guild, settings, { current: interaction.channel });
   if (!channel?.isTextBased?.()) {
     return interaction.editReply({ content: 'Run this command inside a text channel.' });
   }

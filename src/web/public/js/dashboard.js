@@ -351,6 +351,17 @@ function channelSelect(path, selected, options = {}) {
   return `<select data-path="${esc(path)}">${channelOptions(selected, options)}</select>`;
 }
 
+function giveawayChannelName(id) {
+  return metaChannels().find((channel) => channel.id === id)?.name || '';
+}
+
+function giveawayChannelDefault() {
+  const chosen = state.settings.giveaways.channelId || '';
+  const resolved = state.data?.giveawayChannelId || '';
+  if (chosen && !/announc/i.test(giveawayChannelName(chosen))) return chosen;
+  return resolved || chosen;
+}
+
 function fontSelect(path, selected) {
   const options = FONTS.map(
     ([id, label]) => `<option value="${esc(id)}" ${id === selected ? 'selected' : ''}>${esc(label)}</option>`
@@ -869,7 +880,7 @@ function giveawaysView() {
 
   return `${head(
     'Giveaways',
-    'Start a giveaway here or with /giveaway. Both post into the announcement channel you pick.',
+    'Start a giveaway here or with /giveaway. Both post into a giveaway channel, never into plain announcements.',
     `<button type="button" class="btn btn-ghost" data-action="refresh-data">Refresh</button>${saveButton('giveaways')}`
   )}
   ${demoBanner()}
@@ -886,7 +897,7 @@ function giveawaysView() {
           <div class="field"><label>Winners</label><input id="gw-winners" type="number" min="1" max="20" value="1" /></div>
           <div class="field"><label>Ends in</label><input id="gw-duration" placeholder="4d" value="${esc(state.settings.giveaways.defaultDuration || '4d')}" /><span class="help">m = minutes, h = hours, d = days.</span></div>
         </div>
-        <div class="field"><label>Channel</label><select id="gw-channel">${channelOptions(state.settings.giveaways.channelId)}</select></div>
+        <div class="field"><label>Channel</label><select id="gw-channel">${channelOptions(giveawayChannelDefault())}</select></div>
         <div class="field"><label>Preset winner user ID (optional)</label><input id="gw-winner" placeholder="Leave empty for a random winner" maxlength="20" /><span class="help">Right-click the member in Discord → Copy User ID.</span></div>
         <div class="foot-actions"><button type="button" class="btn btn-primary" data-action="create-gw">Start giveaway</button></div>
       </div>
@@ -902,7 +913,7 @@ function giveawaysView() {
           ${inputField('Default duration', 'giveaways.defaultDuration', { placeholder: '4d', help: 'm = minutes, h = hours, d = days.' })}
           <div class="field"><label>Ping role</label>${roleSelect('giveaways.pingRoleId', state.settings.giveaways.pingRoleId, 'Do not ping')}</div>
         </div>
-        <div class="field"><label>Announcement channel</label>${channelSelect('giveaways.channelId', state.settings.giveaways.channelId, { noneLabel: 'Auto-create 📢︱announcements' })}<span class="help">/giveaway posts here. Leave empty and Waffle Bot creates the channel for you.</span></div>
+        <div class="field"><label>Giveaway channel</label>${channelSelect('giveaways.channelId', giveawayChannelDefault(), { noneLabel: 'Auto-create 📢︱announcements' })}<span class="help">/giveaway posts here. The bot skips plain announcements when the server has a giveaway channel.</span></div>
         <div class="foot-actions">${saveButton('giveaways')}</div>
       </div>
 

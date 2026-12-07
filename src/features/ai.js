@@ -15,7 +15,7 @@ import {
 import { durationToMs, isDuration } from '../core/settings.js';
 import { giveawayComponents, giveawayEmbed } from '../core/panels.js';
 import { jailMember, releaseJail } from './jail.js';
-import { resolvePresetWinner } from './giveaways.js';
+import { pickGiveawayChannel, resolvePresetWinner } from './giveaways.js';
 import { createRolePanel, resolveEmoji } from './reactionroles.js';
 import { removeSticky, postSticky } from './sticky.js';
 import { postTicketPanel } from './tickets.js';
@@ -1413,11 +1413,10 @@ export async function executeTool(name, args = {}, guild, actor, { staff = true,
       const missing = requirePermission(guild, P.ManageGuild, 'bot_missing_manage_server');
       if (missing) return { error: missing };
       const settings = getSettings(guild.id);
-      const configured = settings.giveaways?.channelId
-        ? resolveChannel(guild, settings.giveaways.channelId)
-        : null;
-      const channel =
-        resolveChannel(guild, args.channel) || configured || contextChannel(guild, context);
+      const channel = await pickGiveawayChannel(guild, settings, {
+        explicit: resolveChannel(guild, args.channel),
+        current: contextChannel(guild, context)
+      });
       if (!channel?.isTextBased?.()) return { error: 'channel_not_found' };
       const prize = String(args.prize || '').trim().slice(0, 200);
       if (!prize) return { error: 'prize_required' };

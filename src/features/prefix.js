@@ -30,7 +30,7 @@ import { truncate } from '../core/templates.js';
 import { env } from '../core/env.js';
 import { resolveTarget } from './vouches.js';
 import { donutStatsEmbed, lookupPlayer } from './donutstats.js';
-import { resolvePresetWinner } from './giveaways.js';
+import { pickGiveawayChannel, resolvePresetWinner } from './giveaways.js';
 import { repostSticky } from './sticky.js';
 import { grantCommandXp, levelSummary } from './levels.js';
 import { demoteMember, promoteMember, weekKey } from './points.js';
@@ -292,10 +292,7 @@ async function giveawayCommand(message, { text }, settings) {
   const presetWinner = await resolvePresetWinner(message.guild, parts[4]);
   if (presetWinner.error) return notice(message, presetWinner.error, 12_000);
 
-  const configured = settings.giveaways.channelId
-    ? await message.guild.channels.fetch(settings.giveaways.channelId).catch(() => null)
-    : null;
-  const channel = configured?.isTextBased?.() ? configured : message.channel;
+  const channel = await pickGiveawayChannel(message.guild, settings, { current: message.channel });
   if (!channel?.isTextBased?.()) return notice(message, 'Run this command inside a text channel.');
 
   const endsAt = Date.now() + ms;

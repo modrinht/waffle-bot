@@ -34,6 +34,106 @@ export function aiReady() {
   return Boolean(env.aiReady);
 }
 
+const providerCooldowns = new Map();
+const PROVIDER_COOLDOWN_MS = 60_000;
+const PROVIDER_DOWN_STATUSES = new Set([402, 408, 429, 500, 502, 503, 504]);
+
+function providerLabel(baseUrl) {
+  const url = String(baseUrl || '').toLowerCase();
+  if (url.includes('generativelanguage.googleapis.com')) return 'Gemini';
+  if (url.includes('groq.com')) return 'Groq';
+  if (url.includes('openai.com')) return 'OpenAI';
+  try {
+    return new URL(url).hostname.replace(/^api\./, '');
+  } catch {
+    return 'AI';
+  }
+}
+
+// Two keys = two brains: the main AI (Gemini) leads because it is best at tools
+// and screenshots; Groq takes over when the main one is slow or rate limited.
+// With a single key the other slot is simply skipped.
+export function chatProviders({ images = [] } = {}) {
+  const providers = [];
+  if (env.aiKey) {
+    providers.push({
+      name: 'primary',
+      label: providerLabel(env.aiBaseUrl),
+      key: env.aiKey,
+      baseUrl: env.aiBaseUrl,
+      model: env.aiModel
+    });
+  }
+  if (env.groqKey) {
+    providers.push({
+      name: 'groq',
+      label: 'Groq',
+      key: env.groqKey,
+      baseUrl: env.groqBaseUrl,
+      model: images.length ? env.groqVisionModel : env.groqModel
+    });
+  }
+  return providers;
+}
+
+export function aiProviderLabels() {
+  return [...new Set(chatProviders().map((provider) => provider.label))];
+}
+
+function providerCooledDown(provider) {
+  return (providerCooldowns.get(provider.name) || 0) > Date.now();
+}
+
+function coolProvider(provider, ms = PROVIDER_COOLDOWN_MS) {
+  providerCooldowns.set(provider.name, Date.now() + ms);
+}
+
+async function chatStep({ messages, images }) {
+  const providers = chatProviders({ images });
+  if (!providers.length) {
+    throw new Error('The assistant is not configured. Add AI_API_KEY or GROQ_API_KEY to the bot environment.');
+  }
+  const healthy = providers.filter((provider) => !providerCooledDown(provider));
+  const order = healthy.length ? healthy : providers;
+  let lastError = null;
+  for (const provider of order) {
+    try {
+      const response = await fetch(`${provider.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${provider.key}`
+        },
+        body: JSON.stringify({
+          model: provider.model,
+          messages,
+          tools: TOOLS,
+          tool_choice: 'auto',
+          temperature: 0.3
+        }),
+        signal: AbortSignal.timeout(90_000)
+      });
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        if (PROVIDER_DOWN_STATUSES.has(response.status)) coolProvider(provider);
+        lastError = new Error(`Assistant request failed (${response.status}): ${text.slice(0, 200)}`);
+        continue;
+      }
+      const data = await response.json();
+      const message = data.choices?.[0]?.message;
+      if (!message) {
+        lastError = new Error('The assistant returned an empty response.');
+        continue;
+      }
+      return { message, provider };
+    } catch (error) {
+      coolProvider(provider);
+      lastError = error;
+    }
+  }
+  throw lastError || new Error('The assistant is unavailable right now.');
+}
+
 function clamp(text, max = 1800) {
   const value = String(text || '');
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
@@ -1683,7 +1783,7 @@ export async function handleMessage(message) {
 
 export async function runAssistant({ guild, actor, prompt, historyKey = '', staff = true, images = [], context = {} }) {
   if (!env.aiReady) {
-    throw new Error('The assistant is not configured. Add AI_API_KEY to the bot environment first.');
+    throw new Error('The assistant is not configured. Add AI_API_KEY or GROQ_API_KEY to the bot environment first.');
   }
   const key = historyKey || `${guild.id}:${actor?.id || 'web'}`;
   pushHistory(key, 'user', clamp(prompt, 4000));
@@ -1694,31 +1794,13 @@ export async function runAssistant({ guild, actor, prompt, historyKey = '', staf
   withImages(messages, images);
   const actions = [];
   let reply = '';
+  let answeredBy = '';
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    const response = await fetch(`${env.aiBaseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.aiKey}`
-      },
-      body: JSON.stringify({
-        model: env.aiModel,
-        messages,
-        tools: TOOLS,
-        tool_choice: 'auto',
-        temperature: 0.3
-      }),
-      signal: AbortSignal.timeout(90_000)
-    });
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      throw new Error(`Assistant request failed (${response.status}): ${text.slice(0, 200)}`);
-    }
-    const data = await response.json();
-    const choice = data.choices?.[0];
-    const message = choice?.message;
-    if (!message) throw new Error('The assistant returned an empty response.');
+    // Screenshots stay in the conversation for every round, so the backup
+    // model must be a vision model for the whole turn when images are present.
+    const { message, provider } = await chatStep({ messages, images });
+    answeredBy = provider.label;
     messages.push({ role: 'assistant', content: message.content || '', tool_calls: message.tool_calls });
 
     if (message.tool_calls?.length) {
@@ -1747,5 +1829,5 @@ export async function runAssistant({ guild, actor, prompt, historyKey = '', staf
 
   if (!reply) reply = 'Done.';
   pushHistory(key, 'assistant', clamp(reply, 1800));
-  return { reply, actions };
+  return { reply, actions, provider: answeredBy };
 }

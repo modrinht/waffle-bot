@@ -114,6 +114,9 @@ const ICONS = {
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z"/><path d="m9 12 2 2 4-4"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l3 6 5-14h4"/></svg>',
   send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
+  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 15-4.5-4.5L7 20"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6"/><path d="M18 20a6 6 0 0 0-3-5"/></svg>',
   wand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 5 5"/><path d="m13 6 5 5"/><path d="m4 20 9-9"/><path d="m3 21 3-1 1-3"/></svg>',
@@ -132,6 +135,9 @@ const state = {
   typeIndex: 0,
   message: blankMessage(),
   assistant: [],
+  assistantImages: [],
+  aiDraft: '',
+  dictating: false,
   picker: false,
   loading: false
 };
@@ -1586,6 +1592,8 @@ function actionsList(actions = []) {
 function assistantView() {
   const a = state.settings.ai;
   const ready = Boolean(state.config?.aiReady);
+  const providers = state.config?.aiProviders || [];
+  const providerBadge = ready ? providers.join(' + ') || 'Key set' : 'Key missing';
   const panels = state.data?.reactionRoles || [];
   const panelRows = panels
     .map(
@@ -1602,12 +1610,22 @@ function assistantView() {
     .join('');
   const chat =
     state.assistant
-      .map(
-        (item) =>
-          `<div class="chat-msg ${item.role === 'user' ? 'mine' : 'bot'}"><div class="chat-bubble">${md(item.text)}</div></div>`
-      )
+      .map((item) => {
+        const shots = (item.images || [])
+          .map((src) => `<img class="chat-shot" src="${esc(src)}" alt="screenshot">`)
+          .join('');
+        const shotsBlock = shots ? `<div class="chat-shots">${shots}</div>` : '';
+        const body = item.text ? md(item.text) : '';
+        return `<div class="chat-msg ${item.role === 'user' ? 'mine' : 'bot'}"><div class="chat-bubble">${body}${shotsBlock}</div></div>`;
+      })
       .join('') ||
-    '<div class="chat-empty">Ask me to create a channel or role, mute, jail, kick or ban someone, purge messages, post a reaction-role panel with buttons, send an announcement or delete a channel.</div>';
+    '<div class="chat-empty">Ask me to create a channel or role, mute, jail, kick or ban someone, purge messages, post a reaction-role panel with buttons, send an announcement or delete a channel. You can also paste a screenshot or press the mic and talk.</div>';
+  const attached = state.assistantImages
+    .map(
+      (src, index) =>
+        `<div class="ai-thumb"><img src="${esc(src)}" alt="attached screenshot"><button type="button" class="ai-thumb-x" data-action="assistant-detach" data-index="${index}" title="Remove">${ICONS.x}</button></div>`
+    )
+    .join('');
   return `${head(
     'Assistant',
     'A staff chatbot on Discord and here on the web. It can moderate, build channels and roles, and post interactive reaction-role panels with buttons.',
@@ -1617,7 +1635,7 @@ function assistantView() {
   <div class="cols">
     <div>
       <div class="card">
-        <div class="card-head"><h3>Discord channels</h3><span class="badge ${ready ? 'badge-green' : 'badge-red'}">${ready ? 'Key set' : 'Key missing'}</span></div>
+        <div class="card-head"><h3>Discord channels</h3><span class="badge ${ready ? 'badge-green' : 'badge-red'}">${esc(providerBadge)}</span></div>
         <div class="card-sub">In these channels every staff message goes to the assistant. Anywhere else, mention it, reply to it, or start a message with <b>Waffle</b>. Staff get every action; members can chat and look things up only.</div>
         <div class="grid-3">
           ${[0, 1, 2].map((index) => `<div class="field"><label>Channel ${index + 1}</label>${channelSelect(`ai.channelIds.${index}`, a.channelIds?.[index] || '', { noneLabel: 'Not set' })}</div>`).join('')}
@@ -1632,44 +1650,148 @@ function assistantView() {
       </div>
       <div class="card">
         <div class="card-head"><h3>Web chat</h3><button type="button" class="btn btn-ghost btn-small" data-action="assistant-reset">New chat</button></div>
-        <div class="card-sub">The assistant remembers this conversation. <b>New chat</b> clears it and starts fresh.</div>
+        <div class="card-sub">The assistant remembers this conversation. <b>New chat</b> clears it and starts fresh. Paste or attach a screenshot and it reads it, just like in Discord.</div>
         <div class="ai-chat" id="ai-chat">${chat}</div>
+        <div class="ai-attach"${state.assistantImages.length ? '' : ' hidden'}>${attached}</div>
         <div class="ai-input">
-          <textarea id="ai-prompt" rows="2" placeholder="Create a channel called vip-lounge and mute @someone for 10m"></textarea>
+          <button type="button" class="btn btn-ghost ai-icon" data-action="assistant-attach" title="Attach a screenshot">${ICONS.image}</button>
+          <button type="button" class="btn btn-ghost ai-icon${state.dictating ? ' listening' : ''}" data-action="assistant-mic" title="Talk to the assistant">${ICONS.mic}</button>
+          <textarea id="ai-prompt" rows="2" placeholder="Type, paste a screenshot, or press the mic and talk">${esc(state.aiDraft)}</textarea>
           <button type="button" class="btn btn-primary" data-action="assistant-send">Send</button>
         </div>
+        <input type="file" id="ai-file" accept="image/png,image/jpeg,image/webp" multiple hidden>
       </div>
     </div>
     <aside>
       <div class="card">
-        <div class="card-head"><h3>Setup</h3><span class="hint">One time</span></div>
-        <div class="card-sub">The assistant uses an OpenAI-compatible API key. Add it where the bot runs, never in chat:</div>
+        <div class="card-head"><h3>Setup</h3><span class="hint">Two keys = best</span></div>
+        <div class="card-sub">The assistant uses OpenAI-compatible API keys. Add them where the bot runs, never in chat:</div>
         <ul class="check-list">
-          <li><code>AI_API_KEY</code> — your private key</li>
-          <li><code>AI_MODEL</code> — default <code>gpt-4o-mini</code></li>
-          <li><code>AI_BASE_URL</code> — default <code>https://api.openai.com/v1</code></li>
+          <li><code>AI_API_KEY</code> — main key (Gemini): tools, screenshots</li>
+          <li><code>GROQ_API_KEY</code> — backup key (free at <code>console.groq.com/keys</code>): answers instantly when the main AI is busy</li>
+          <li><code>AI_MODEL</code> / <code>GROQ_MODEL</code> — optional model overrides</li>
         </ul>
-        <span class="help">On Render: service → Environment → add AI_API_KEY, then Manual Deploy. Locally: add it to <code>.env</code> and restart.</span>
+        <span class="help">On Render: service → Environment → add both keys, then Manual Deploy. Locally: add them to <code>.env</code> and restart.</span>
       </div>
       <div class="security-note">The assistant can create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge up to 100 messages, create invites, post reaction-role panels with buttons or emoji, add reactions and run polls. It refuses the server owner, Waffle Bot itself and members ranked at or above the bot (or above you).</div>
     </aside>
   </div>`;
 }
 
-async function sendAssistant() {
+let dictation = null;
+
+function stopDictation() {
+  try {
+    dictation?.stop();
+  } catch {
+    /* already stopped */
+  }
+}
+
+function toggleDictation() {
+  if (dictation) {
+    stopDictation();
+    return;
+  }
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const box = $('ai-prompt');
-  const prompt = (box?.value || '').trim();
-  if (!prompt) return;
-  state.assistant.push({ role: 'user', text: prompt });
+  if (!Recognition) return toast('Voice input needs Chrome or Edge.', 'error');
+  if (!box) return;
+  const base = box.value.trim();
+  const recognition = new Recognition();
+  recognition.lang = navigator.language || 'en-US';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.onresult = (event) => {
+    let heard = '';
+    for (const result of event.results) heard += result[0].transcript;
+    box.value = `${base}${base ? ' ' : ''}${heard.trim()}`;
+    state.aiDraft = box.value;
+  };
+  recognition.onerror = (event) => {
+    const hints = {
+      'not-allowed': 'Microphone is blocked. Allow the mic for this site and try again.',
+      'service-not-allowed': 'Microphone is blocked. Allow the mic for this site and try again.',
+      'no-speech': 'I did not hear anything.',
+      network: 'Voice input needs an internet connection.'
+    };
+    if (event.error !== 'aborted') toast(hints[event.error] || `Mic error: ${event.error}`, 'error');
+  };
+  recognition.onend = () => {
+    dictation = null;
+    state.dictating = false;
+    document.querySelector('[data-action="assistant-mic"]')?.classList.remove('listening');
+    box.focus();
+  };
+  dictation = recognition;
+  state.dictating = true;
+  document.querySelector('[data-action="assistant-mic"]')?.classList.add('listening');
+  recognition.start();
+}
+
+function readImageFile(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
+
+async function addAssistantImages(files) {
+  let total = state.assistantImages.reduce((sum, src) => sum + Math.floor((src.length * 3) / 4), 0);
+  let added = 0;
+  for (const file of [...(files || [])]) {
+    if (state.assistantImages.length >= 4) {
+      toast('Up to 4 screenshots at a time.', 'error');
+      break;
+    }
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      toast('Use a PNG, JPG or WebP screenshot.', 'error');
+      continue;
+    }
+    if (file.size > 7 * 1024 * 1024) {
+      toast('That screenshot is over 7 MB.', 'error');
+      continue;
+    }
+    if (total + file.size > 10 * 1024 * 1024) {
+      toast('Those screenshots are over 10 MB together.', 'error');
+      break;
+    }
+    const src = await readImageFile(file);
+    if (!src) continue;
+    state.assistantImages.push(src);
+    total += file.size;
+    added += 1;
+  }
+  if (added) renderContent();
+}
+
+async function sendAssistant() {
+  if (dictation) stopDictation();
+  const box = $('ai-prompt');
+  const prompt = (box?.value ?? state.aiDraft).trim();
+  const images = state.assistantImages.slice();
+  if (!prompt && !images.length) return;
+  state.aiDraft = '';
+  state.assistantImages = [];
+  state.assistant.push({ role: 'user', text: prompt, images });
   renderContent();
   try {
     const result = await api(`/api/guilds/${state.guildId}/assistant`, {
       method: 'POST',
-      body: JSON.stringify({ prompt })
+      body: JSON.stringify({ prompt, images })
     });
-    state.assistant.push({ role: 'bot', text: `${result.reply}${actionsList(result.actions)}` });
+    const providers = state.config?.aiProviders || [];
+    const backupUsed = providers.length > 1 && result.provider && result.provider !== providers[0];
+    state.assistant.push({
+      role: 'bot',
+      text: `${result.reply}${actionsList(result.actions)}${backupUsed ? `\n\n_${result.provider} answered while the main AI was busy._` : ''}`
+    });
     window.WaffleSound?.play('success');
   } catch (error) {
+    state.assistantImages = images;
+    state.aiDraft = prompt;
     state.assistant.push({ role: 'bot', text: `⚠️ ${error.message}` });
     window.WaffleSound?.play('error');
   }
@@ -1683,6 +1805,8 @@ async function resetAssistant() {
   try {
     await api(`/api/guilds/${state.guildId}/assistant/reset`, { method: 'POST' });
     state.assistant = [];
+    state.assistantImages = [];
+    state.aiDraft = '';
     toast('Started a new conversation.');
     renderContent();
   } catch (error) {
@@ -2311,6 +2435,9 @@ async function openGuild(id) {
     state.typeIndex = 0;
     state.message = blankMessage();
     state.assistant = [];
+    state.assistantImages = [];
+    state.aiDraft = '';
+    stopDictation();
     try {
       const history = await api(`/api/guilds/${id}/assistant/history`);
       state.assistant = (history.messages || []).slice(-30);
@@ -2626,6 +2753,10 @@ function syncTwins(attribute, key, el) {
 function onFieldInput(event) {
   const el = event.target;
   if (!(el instanceof HTMLElement)) return;
+  if (el.id === 'ai-prompt') {
+    state.aiDraft = el.value;
+    return;
+  }
   if (el.dataset?.path) {
     setPath(state.settings, el.dataset.path, readValue(el));
     syncTwins('data-path', el.dataset.path, el);
@@ -2639,6 +2770,21 @@ function onFieldInput(event) {
 
 document.addEventListener('input', onFieldInput);
 document.addEventListener('change', onFieldInput);
+
+document.addEventListener('change', (event) => {
+  if (event.target?.id !== 'ai-file') return;
+  const files = [...(event.target.files || [])];
+  event.target.value = '';
+  addAssistantImages(files);
+});
+
+document.addEventListener('paste', (event) => {
+  if (event.target?.id !== 'ai-prompt') return;
+  const files = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'));
+  if (!files.length) return;
+  event.preventDefault();
+  addAssistantImages(files);
+});
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey) return;
@@ -2774,6 +2920,16 @@ document.addEventListener('click', async (event) => {
         break;
       case 'assistant-send':
         await sendAssistant();
+        break;
+      case 'assistant-mic':
+        toggleDictation();
+        break;
+      case 'assistant-attach':
+        $('ai-file')?.click();
+        break;
+      case 'assistant-detach':
+        state.assistantImages.splice(Number(target.dataset.index) || 0, 1);
+        renderContent();
         break;
       case 'assistant-reset':
         await resetAssistant();

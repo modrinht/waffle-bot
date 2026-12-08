@@ -46,7 +46,7 @@ import {
 } from '../features/giveaways.js';
 import { levelSummary } from '../features/levels.js';
 import { postPromotionPanel, weekKey } from '../features/points.js';
-import { aiReady, clearHistory, runAssistant } from '../features/ai.js';
+import { aiProviderLabels, aiReady, clearHistory, runAssistant } from '../features/ai.js';
 import { postVouchPanel } from '../features/vouches.js';
 import { postSuggestionPanel } from '../features/suggestions.js';
 import { postNotifierPanel } from '../features/notifier.js';
@@ -396,6 +396,29 @@ function asyncHandler(fn) {
 }
 
 const jsonLimit = express.json({ limit: '256kb' });
+const imageLimit = express.json({ limit: '14mb' });
+
+const WEB_IMAGE_PATTERN = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/;
+const WEB_MAX_IMAGES = 4;
+const WEB_MAX_IMAGE_BYTES = 7 * 1024 * 1024;
+const WEB_MAX_TOTAL_IMAGE_BYTES = 10 * 1024 * 1024;
+
+function readWebImages(raw) {
+  if (!Array.isArray(raw)) return [];
+  const images = [];
+  let total = 0;
+  for (const entry of raw.slice(0, WEB_MAX_IMAGES * 2)) {
+    if (images.length >= WEB_MAX_IMAGES) break;
+    const match = String(entry || '').match(WEB_IMAGE_PATTERN);
+    if (!match) continue;
+    const bytes = Math.floor((match[2].length * 3) / 4);
+    if (bytes > WEB_MAX_IMAGE_BYTES) continue;
+    if (total + bytes > WEB_MAX_TOTAL_IMAGE_BYTES) break;
+    total += bytes;
+    images.push(String(entry));
+  }
+  return images;
+}
 
 export function createApp() {
   const app = express();
@@ -574,6 +597,7 @@ export function createApp() {
       demo: env.demo,
       botReady: isBotReady(),
       aiReady: aiReady(),
+      aiProviders: aiProviderLabels(),
       clientId: env.clientId || null,
       supportServer: env.supportServer,
       publicUrl: env.publicUrl,
@@ -1111,27 +1135,29 @@ export function createApp() {
     '/api/guilds/:id/assistant',
     requireAuth,
     guildAccess,
-    jsonLimit,
+    imageLimit,
     asyncHandler(async (req, res) => {
       if (req.session.demo) return res.status(400).json({ error: 'Demo mode: connect the bot to use the assistant.' });
       const guild = liveGuild(req, res);
       if (!guild) return;
       if (!aiReady()) {
-        return res.status(400).json({ error: 'The assistant needs AI_API_KEY in the bot environment.' });
+        return res.status(400).json({ error: 'The assistant needs AI_API_KEY or GROQ_API_KEY in the bot environment.' });
       }
+      const images = readWebImages(req.body?.images);
       const prompt = String(req.body?.prompt || '').trim();
-      if (!prompt) return res.status(400).json({ error: 'Type a message first.' });
+      if (!prompt && !images.length) return res.status(400).json({ error: 'Type a message first.' });
       if (prompt.length > 2000) return res.status(400).json({ error: 'Keep the message under 2000 characters.' });
       const actor =
         (await guild.members.fetch(req.session.user.id).catch(() => null)) ||
         { id: req.session.user.id, tag: req.session.user.username };
-      const { reply, actions } = await runAssistant({
+      const { reply, actions, provider } = await runAssistant({
         guild,
         actor,
-        prompt,
+        prompt: prompt || 'Look at the screenshot I sent and tell me what you see.',
+        images,
         historyKey: `${guild.id}:web:${req.session.user.id}`
       });
-      res.json({ ok: true, reply, actions });
+      res.json({ ok: true, reply, actions, provider });
     })
   );
 

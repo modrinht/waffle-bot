@@ -21,6 +21,10 @@ export const env = {
   aiKey: (process.env.AI_API_KEY || process.env.OPENAI_API_KEY || '').trim(),
   aiBaseUrl: (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, ''),
   aiModel: (process.env.AI_MODEL || 'gpt-4o-mini').trim(),
+  groqKey: (process.env.GROQ_API_KEY || '').trim(),
+  groqBaseUrl: (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, ''),
+  groqModel: (process.env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim(),
+  groqVisionModel: (process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct').trim(),
   dataDir: path.resolve(root, process.env.DATA_DIR || 'data'),
   avatarPath: path.join(root, 'assets', 'avatar.png'),
   bannerPath: path.join(root, 'assets', 'banner.gif'),
@@ -30,4 +34,4 @@ export const env = {
 
 env.oauthReady = Boolean(env.clientId && env.clientSecret);
 env.botReady = Boolean(env.token && env.clientId);
-env.aiReady = Boolean(env.aiKey);
+env.aiReady = Boolean(env.aiKey || env.groqKey);

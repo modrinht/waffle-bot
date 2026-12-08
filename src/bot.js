@@ -136,12 +136,10 @@ async function sendOnboarding(guild) {
 
 async function setBotAvatar() {
   try {
-    const version = 'waffle-banner-1';
+    const version = 'waffle-logo-2';
     if (getMeta('avatar_version') === version) return;
-    const avatar = fs.existsSync(env.bannerPath)
-      ? `data:image/gif;base64,${fs.readFileSync(env.bannerPath).toString('base64')}`
-      : fs.readFileSync(env.avatarPath);
-    await client.user.setAvatar(avatar);
+    // The GIF is the profile banner, not the pfp: the avatar stays the static logo.
+    await client.user.setAvatar(fs.readFileSync(env.avatarPath));
     setMeta('avatar_version', version);
     console.log('[bot] avatar updated:', client.user.avatar);
   } catch (error) {

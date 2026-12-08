@@ -134,14 +134,17 @@ async function sendOnboarding(guild) {
   await channel.send({ content }).catch(() => null);
 }
 
-async function setBotAvatar() {
+async function setBotProfile() {
   try {
-    const version = 'waffle-logo-2';
-    if (getMeta('avatar_version') === version) return;
-    // The GIF is the profile banner, not the pfp: the avatar stays the static logo.
+    const version = 'waffle-profile-1';
+    if (getMeta('profile_version') === version) return;
+    // Static logo as the pfp, the animated GIF as the profile banner.
     await client.user.setAvatar(fs.readFileSync(env.avatarPath));
-    setMeta('avatar_version', version);
-    console.log('[bot] avatar updated:', client.user.avatar);
+    await client.user
+      .setBanner(fs.readFileSync(env.bannerPath))
+      .catch((error) => console.warn('[bot] could not set banner:', error.message));
+    setMeta('profile_version', version);
+    console.log('[bot] profile updated:', client.user.avatar, client.user.banner);
   } catch (error) {
     console.warn('[bot] could not set avatar:', error.message);
   }
@@ -176,7 +179,7 @@ export async function startBot() {
     client.once(Events.ClientReady, async () => {
       console.log(`[bot] logged in as ${client.user.tag} in ${client.guilds.cache.size} server(s)`);
       try {
-        await setBotAvatar();
+        await setBotProfile();
       } catch {
         /* logged inside */
       }

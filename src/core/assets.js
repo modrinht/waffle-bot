@@ -28,8 +28,48 @@ export function emojiComponent(guild, name) {
   return name.length <= 16 ? name : undefined;
 }
 
-export async function uploadFunctsEmojis(guild, { delayMs = 1200 } = {}) {
-  const result = { uploaded: [], skipped: [], errors: [] };
+const LEGACY_EMOJI_PREFIX = 'waffle_';
+const sleep = (ms) => (ms ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
+
+function legacyEmojis(guild) {
+  return [...guild.emojis.cache.values()].filter((emoji) =>
+    emoji.name?.toLowerCase().startsWith(LEGACY_EMOJI_PREFIX)
+  );
+}
+
+async function removeLegacyEmojis(guild, { delayMs = 600 } = {}) {
+  let removed = 0;
+  for (const emoji of legacyEmojis(guild)) {
+    try {
+      await emoji.delete('Replaced by the functs_ emoji set');
+      removed += 1;
+      await sleep(delayMs);
+    } catch {
+      /* one stuck emoji should not block the rest */
+    }
+  }
+  return removed;
+}
+
+async function removeOneLegacyEmoji(guild) {
+  const [emoji] = legacyEmojis(guild);
+  if (!emoji) return false;
+  try {
+    await emoji.delete('Replaced by the functs_ emoji set');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function uploadFunctsEmojis(guild, { delayMs = 1400 } = {}) {
+  const result = { uploaded: [], skipped: [], errors: [], removed: 0 };
+
+  // Guilds cap at 50 static emojis (tier 0). The old orange waffle_* set only
+  // eats slots now, so clear it before uploading the functs_ set.
+  result.removed = await removeLegacyEmojis(guild);
+  if (result.removed) await sleep(800);
+
   for (const name of EMOJI_NAMES) {
     if (findCustomEmoji(guild, name)) {
       result.skipped.push(name);
@@ -40,19 +80,32 @@ export async function uploadFunctsEmojis(guild, { delayMs = 1200 } = {}) {
       result.errors.push(`${name}: missing asset`);
       continue;
     }
-    try {
-      const created = await guild.emojis.create({
-        attachment: file,
-        name,
-        reason: 'Functs Bot setup'
-      });
-      rememberEmoji(guild.id, name, created.id);
-      result.uploaded.push(name);
-      if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
-    } catch (error) {
-      result.errors.push(`${name}: ${error.message}`);
-      break;
+    let created = null;
+    for (let attempt = 0; attempt < 3 && !created; attempt += 1) {
+      try {
+        created = await guild.emojis.create({
+          attachment: file,
+          name,
+          reason: 'Functs Bot setup'
+        });
+      } catch (error) {
+        const full = /maximum|limit|slots|full/i.test(error.message || '');
+        if (full && (await removeOneLegacyEmoji(guild))) {
+          result.removed += 1;
+          await sleep(900);
+          continue;
+        }
+        if (attempt < 2 && !full) {
+          await sleep(2500);
+          continue;
+        }
+        result.errors.push(`${name}: ${error.message}`);
+      }
     }
+    if (!created) continue;
+    rememberEmoji(guild.id, name, created.id);
+    result.uploaded.push(name);
+    await sleep(delayMs);
   }
   return result;
 }

@@ -61,6 +61,7 @@ import { giveawayComponents, giveawayEmbed, welcomePayload } from '../core/panel
 import { renderWelcomeCard } from '../core/cards.js';
 import { AttachmentBuilder } from 'discord.js';
 import { SqliteSessionStore } from './session-store.js';
+import { REMEMBER_COOKIE, REMEMBER_MAX_AGE, readRemember, seal } from './remember.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(__dirname, 'public');
@@ -315,34 +316,94 @@ async function fetchDiscord(pathname, token, options = {}) {
   return response.json();
 }
 
-async function refreshAccessToken(req) {
-  if (!req.session.refreshToken || !env.oauthReady) return false;
+const REFRESH_CACHE_MS = 120_000;
+const refreshInflight = new Map();
+const refreshRotated = new Map();
+
+/* Render's disk is wiped on every restart, so the SQLite session dies while the
+   browser still holds its cookie. The remember cookie keeps the refresh token
+   itself (encrypted), letting a fresh process rebuild the session. */
+function exchangeRefreshToken(refreshToken) {
+  if (!refreshToken || !env.oauthReady) return Promise.resolve(null);
+  const cached = refreshRotated.get(refreshToken);
+  if (cached && Date.now() - cached.at < REFRESH_CACHE_MS) return Promise.resolve({ token: cached.token });
+  const inflight = refreshInflight.get(refreshToken);
+  if (inflight) return inflight;
   const body = new URLSearchParams({
     client_id: env.clientId,
     client_secret: env.clientSecret,
     grant_type: 'refresh_token',
-    refresh_token: req.session.refreshToken
+    refresh_token: refreshToken
   });
-  const response = await fetch(`${API}/oauth2/token`, {
+  const task = fetch(`${API}/oauth2/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body
+  })
+    .then(async (response) => {
+      if (!response.ok) return { invalid: response.status < 500 && response.status !== 429 };
+      return { token: await response.json() };
+    })
+    .catch(() => null)
+    .then((result) => {
+      if (result?.token?.access_token) {
+        refreshRotated.set(refreshToken, { token: result.token, at: Date.now() });
+        if (refreshRotated.size > 50) {
+          const stale = [...refreshRotated.entries()].sort((a, b) => a[1].at - b[1].at).slice(0, 10);
+          for (const [key] of stale) refreshRotated.delete(key);
+        }
+      }
+      return result;
+    })
+    .finally(() => refreshInflight.delete(refreshToken));
+  refreshInflight.set(refreshToken, task);
+  return task;
+}
+
+function setRemember(res, refreshToken) {
+  if (!refreshToken || !env.oauthReady) return;
+  const value = seal({ r: refreshToken, e: Date.now() + REMEMBER_MAX_AGE }, env.sessionSecret);
+  res.cookie(REMEMBER_COOKIE, value, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.cookieSecure,
+    maxAge: REMEMBER_MAX_AGE,
+    path: '/'
   });
-  if (!response.ok) {
-    req.session.token = undefined;
-    req.session.refreshToken = undefined;
+}
+
+function clearRemember(res) {
+  res.clearCookie(REMEMBER_COOKIE, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.cookieSecure,
+    path: '/'
+  });
+}
+
+async function refreshAccessToken(req, res) {
+  if (!req.session.refreshToken || !env.oauthReady) return false;
+  const result = await exchangeRefreshToken(req.session.refreshToken);
+  if (!result?.token?.access_token) {
+    if (result?.invalid) {
+      req.session.token = undefined;
+      req.session.refreshToken = undefined;
+      if (res) clearRemember(res);
+    }
     return false;
   }
-  const token = await response.json();
-  req.session.token = token.access_token;
-  if (token.refresh_token) req.session.refreshToken = token.refresh_token;
+  req.session.token = result.token.access_token;
+  if (result.token.refresh_token) {
+    req.session.refreshToken = result.token.refresh_token;
+    if (res) setRemember(res, result.token.refresh_token);
+  }
   return true;
 }
 
-async function refreshGuilds(req, force = false) {
+async function refreshGuilds(req, force = false, res = null) {
   if (req.session.demo) return req.session.guilds;
   if (!force && Date.now() - (req.session.guildsAt || 0) < 120_000) return req.session.guilds;
-  if (!req.session.token && !(await refreshAccessToken(req))) return req.session.guilds;
+  if (!req.session.token && !(await refreshAccessToken(req, res))) return req.session.guilds;
   const apply = (guilds) => {
     req.session.guilds = mapGuilds(guilds, getClient());
     req.session.guildsAt = Date.now();
@@ -352,7 +413,7 @@ async function refreshGuilds(req, force = false) {
     return apply(await fetchDiscord('/users/@me/guilds', req.session.token));
   } catch (error) {
     if (error.status !== 401) throw error;
-    if (!(await refreshAccessToken(req))) return req.session.guilds;
+    if (!(await refreshAccessToken(req, res))) return req.session.guilds;
     return apply(await fetchDiscord('/users/@me/guilds', req.session.token));
   }
 }
@@ -461,6 +522,40 @@ export function createApp() {
       req.session.guilds = [{ ...DEMO.guild }];
       res.redirect('/dashboard');
     });
+  } else {
+    app.use(
+      asyncHandler(async (req, res, next) => {
+        if (req.session.user || !env.oauthReady) return next();
+        if (/^\/(assets|js|css|fonts)\//.test(req.path) || req.path === '/favicon.ico') return next();
+        const saved = readRemember(req.headers.cookie, env.sessionSecret);
+        if (!saved) return next();
+        const result = await exchangeRefreshToken(saved.r);
+        if (!result?.token?.access_token) {
+          if (result?.invalid) clearRemember(res);
+          return next();
+        }
+        try {
+          const token = result.token;
+          const user = await fetchDiscord('/users/@me', token.access_token);
+          const guilds = await fetchDiscord('/users/@me/guilds', token.access_token);
+          req.session.user = {
+            id: user.id,
+            username: user.username,
+            global_name: user.global_name || user.username,
+            avatar: avatarUrl(user)
+          };
+          req.session.token = token.access_token;
+          req.session.refreshToken = token.refresh_token || saved.r;
+          req.session.demo = false;
+          req.session.guilds = mapGuilds(guilds, getClient());
+          req.session.guildsAt = Date.now();
+          setRemember(res, req.session.refreshToken);
+        } catch {
+          clearRemember(res);
+        }
+        next();
+      })
+    );
   }
 
   const postHits = new Map();
@@ -574,11 +669,13 @@ export function createApp() {
       req.session.demo = false;
       req.session.guilds = mapGuilds(guilds, getClient());
       req.session.guildsAt = Date.now();
+      setRemember(res, req.session.refreshToken);
       res.redirect('/dashboard');
     })
   );
 
   app.post('/auth/logout', (req, res) => {
+    clearRemember(res);
     req.session.destroy(() => {
       res.clearCookie('functs.sid');
       res.json({ ok: true });
@@ -611,7 +708,7 @@ export function createApp() {
     asyncHandler(async (req, res) => {
       if (!req.session.user) return res.json({ user: null, guilds: [], demo: env.demo });
       try {
-        await refreshGuilds(req, req.query.refresh === '1');
+        await refreshGuilds(req, req.query.refresh === '1', res);
       } catch (error) {
         console.warn('[web] guild refresh failed, using cached list:', error.message);
       }

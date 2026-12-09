@@ -11,6 +11,21 @@ const ACTION_LABEL = {
 };
 
 const panelKey = (guildId) => `functspot_panel_${guildId}`;
+const PANEL_TITLE = 'DO NOT SEND MESSAGES IN THIS CHANNEL';
+
+function isPanel(message, botId) {
+  return message.author?.id === botId && message.embeds?.some((embed) => embed.title === PANEL_TITLE);
+}
+
+async function sweepChannel(channel, botId) {
+  const recent = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+  if (!recent) return [];
+  const panels = [...recent.values()]
+    .filter((message) => isPanel(message, botId))
+    .sort((a, b) => b.createdTimestamp - a.createdTimestamp);
+  for (const message of panels.slice(1)) await message.delete().catch(() => null);
+  return panels.slice(0, 1);
+}
 
 function editPayload(guild, settings, kicks) {
   return functspotPanelPayload(guild, settings, kicks);
@@ -23,8 +38,14 @@ export async function postFunctspotPanel(client, guild, settings) {
   if (!channel?.isTextBased()) throw new Error('The Functspot channel was not found.');
 
   const kicks = functspotKicks(guild.id);
+  const botId = client?.user?.id || guild.members?.me?.id;
+  const panels = await sweepChannel(channel, botId);
   const existingId = getMeta(panelKey(guild.id));
-  const existing = existingId ? await channel.messages.fetch(existingId).catch(() => null) : null;
+  let existing = existingId ? await channel.messages.fetch(existingId).catch(() => null) : null;
+  if (!existing && panels.length) {
+    existing = panels[0];
+    setMeta(panelKey(guild.id), existing.id);
+  }
   if (existing) {
     await existing.edit(editPayload(guild, settings, kicks)).catch(() => null);
     return existing;

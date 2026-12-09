@@ -524,6 +524,17 @@ h3,
   height: 40px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  flex: none;
+}
+
+.dc-avatar-user {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #2a2c31;
+  color: #d9dadd;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .dc-content {

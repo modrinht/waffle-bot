@@ -11,7 +11,7 @@
 
   const msg = ({ text = '', embed = '', buttons = '', extra = '', name = 'Functs Bot', app = true }) => `
     <div class="dc-msg">
-      <img class="dc-avatar" src="/assets/avatar.png" alt="" />
+      ${app ? '<img class="dc-avatar" src="/assets/avatar.png" alt="" />' : `<span class="dc-avatar dc-avatar-user">${name.slice(0, 1)}</span>`}
       <div class="dc-content">
         <div class="dc-meta">
           <span class="dc-name">${name}</span>
@@ -217,7 +217,7 @@
           html: `<div class="dc-sticky"><b>Sticky:</b> Read the rules before trading.</div>`,
           wait: 500
         },
-        { html: line('anyone online?') },
+        { html: msg({ name: 'Alex', app: false, text: 'anyone online?' }) },
         {
           html: `<div class="dc-sticky restick"><b>Sticky:</b> Read the rules before trading.</div>
             <div class="stage-tag">reposted under the new message</div>`,

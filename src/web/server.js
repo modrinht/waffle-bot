@@ -35,7 +35,7 @@ import {
   MAX_GIVEAWAY_MS,
   MIN_GIVEAWAY_MS
 } from '../core/settings.js';
-import { ensureWaffleAdminRole, uploadWaffleEmojis } from '../core/assets.js';
+import { ensureFunctsAdminRole, uploadFunctsEmojis } from '../core/assets.js';
 import { sendBroadcast } from '../features/webhook.js';
 import { postTicketPanel } from '../features/tickets.js';
 import {
@@ -50,7 +50,7 @@ import { aiProviderLabels, aiReady, clearHistory, runAssistant } from '../featur
 import { postVouchPanel } from '../features/vouches.js';
 import { postSuggestionPanel } from '../features/suggestions.js';
 import { postNotifierPanel } from '../features/notifier.js';
-import { postWafflepotPanel } from '../features/honeypot.js';
+import { postFunctspotPanel } from '../features/honeypot.js';
 import { postDonutStatsPanel } from '../features/donutstats.js';
 import { ensureFeatureChannels } from '../features/channels.js';
 import { scheduleSettingsBackup } from '../features/levelbackup.js';
@@ -67,10 +67,10 @@ const publicDir = path.join(__dirname, 'public');
 const API = 'https://discord.com/api/v10';
 
 const DEMO = {
-  user: { id: '999000000000000001', username: 'waffle_tester', global_name: 'Waffle Tester', avatar: null },
+  user: { id: '999000000000000001', username: 'functs_tester', global_name: 'Functs Tester', avatar: null },
   guild: {
     id: '900000000000000001',
-    name: 'Waffle Test Server',
+    name: 'Functs Test Server',
     icon: null,
     owner: true,
     manageable: true,
@@ -100,16 +100,16 @@ function demoMeta() {
   const text = (id, name, extra = {}) => ({ id, name, type: 0, parentId: null, position: 0, ...extra });
   return {
     channels: [
-      { id: DEMO.channels.category, name: 'Waffle Tickets', type: 4, parentId: null, position: 0 },
+      { id: DEMO.channels.category, name: 'Functs Tickets', type: 4, parentId: null, position: 0 },
       text(DEMO.channels.general, 'general', { position: 1 }),
       text(DEMO.channels.welcome, 'welcome', { position: 2 }),
       text(DEMO.channels.tickets, 'open-a-ticket', { position: 3 }),
       text(DEMO.channels.vouches, 'vouches', { position: 4 }),
       text(DEMO.channels.suggestions, 'suggestions', { position: 5 }),
       text(DEMO.channels.sticky, 'rules', { position: 6 }),
-      text(DEMO.channels.honeypot, '🧇︱wafflepot', { position: 7 }),
+      text(DEMO.channels.honeypot, 'ƒ︱functspot', { position: 7 }),
       text(DEMO.channels.notifier, 'notification-roles', { position: 8 }),
-      text(DEMO.channels.log, 'waffle-logs', { position: 9 }),
+      text(DEMO.channels.log, 'functs-logs', { position: 9 }),
       text(DEMO.channels.announcements, '📢︱announcements', { position: 10 }),
       text(DEMO.channels.donutstats, '📊︱donutstats', { position: 11 }),
       text(DEMO.channels.staff, 'staff-chat', { position: 12 }),
@@ -117,7 +117,7 @@ function demoMeta() {
       text(DEMO.channels.staffLogs, '📋︱staff-logs', { position: 14 })
     ],
     roles: [
-      { id: DEMO.roles.staff, name: 'Staff', color: '#F5A623', position: 5 },
+      { id: DEMO.roles.staff, name: 'Staff', color: '#C4C8CE', position: 5 },
       { id: DEMO.roles.news, name: 'Server News', color: '#3B82F6', position: 4 },
       { id: DEMO.roles.giveaway, name: 'Giveaway Pings', color: '#57F287', position: 3 },
       { id: DEMO.roles.members, name: 'Members', color: '#B5BAC1', position: 2 }
@@ -216,8 +216,8 @@ function seedDemo() {
     ...settings.notifier,
     channelId: DEMO.channels.notifier,
     roles: [
-      { roleId: DEMO.roles.news, label: 'Server news', emoji: 'waffle_bell' },
-      { roleId: DEMO.roles.giveaway, label: 'Giveaway pings', emoji: 'waffle_gift' }
+      { roleId: DEMO.roles.news, label: 'Server news', emoji: 'functs_bell' },
+      { roleId: DEMO.roles.giveaway, label: 'Giveaway pings', emoji: 'functs_gift' }
     ]
   };
   settings.donutstats = { enabled: true, channelId: DEMO.channels.donutstats };
@@ -235,7 +235,7 @@ function seedDemo() {
   };
   saveSettings(DEMO.guild.id, settings);
   if (!listAudit(DEMO.guild.id, 1).length) {
-    addAudit({ guildId: DEMO.guild.id, kind: 'member-join', targetId: DEMO.user.id, summary: '@waffle_tester joined the server' });
+    addAudit({ guildId: DEMO.guild.id, kind: 'member-join', targetId: DEMO.user.id, summary: '@functs_tester joined the server' });
     addAudit({ guildId: DEMO.guild.id, kind: 'channel-create', targetId: DEMO.channels.announcements, summary: 'Channel #announcements created' });
     addAudit({ guildId: DEMO.guild.id, kind: 'command', actorId: DEMO.user.id, summary: '/giveaway used in #announcements' });
     addAudit({ guildId: DEMO.guild.id, kind: 'moderation-swear', targetId: '900000000000000099', summary: 'Swear filter removed a message (warning 1)' });
@@ -375,7 +375,7 @@ function guildMeta(guild) {
     .map((role) => ({ id: role.id, name: role.name, color: role.hexColor, position: role.position }))
     .sort((a, b) => b.position - a.position);
   const emojis = [...guild.emojis.cache.values()].map((emoji) => emoji.name);
-  const adminRole = guild.roles.cache.some((role) => role.name === 'Waffle Bot' && !role.managed);
+  const adminRole = guild.roles.cache.some((role) => role.name === 'Functs Bot' && !role.managed);
   return {
     channels,
     roles,
@@ -438,7 +438,7 @@ export function createApp() {
 
   app.use(
     session({
-      name: 'waffle.sid',
+      name: 'functs.sid',
       secret: env.sessionSecret,
       store: new SqliteSessionStore(),
       resave: false,
@@ -499,12 +499,12 @@ export function createApp() {
   function liveGuild(req, res) {
     const client = getClient();
     if (!client?.isReady()) {
-      res.status(400).json({ error: 'Waffle Bot is not connected yet. Add your token in .env and restart.' });
+      res.status(400).json({ error: 'Functs Bot is not connected yet. Add your token in .env and restart.' });
       return null;
     }
     const guild = client.guilds.cache.get(req.params.id);
     if (!guild) {
-      res.status(400).json({ error: 'Waffle Bot is not in that server yet. Invite it first.' });
+      res.status(400).json({ error: 'Functs Bot is not in that server yet. Invite it first.' });
       return null;
     }
     return guild;
@@ -580,12 +580,13 @@ export function createApp() {
 
   app.post('/auth/logout', (req, res) => {
     req.session.destroy(() => {
-      res.clearCookie('waffle.sid');
+      res.clearCookie('functs.sid');
       res.json({ ok: true });
     });
   });
 
-  app.get('/assets/waffle-bg.png', (req, res) => res.sendFile(path.join(env.root, 'assets', 'waffle-bg.png')));
+  app.use('/assets', express.static(path.join(env.root, 'assets'), { maxAge: '7d' }));
+  app.get('/assets/functs-bg.png', (req, res) => res.sendFile(path.join(env.root, 'assets', 'functs-bg.png')));
   app.use(express.static(publicDir));
   app.use('/assets/emojis', express.static(env.emojiDir, { maxAge: '7d' }));
 
@@ -819,9 +820,9 @@ export function createApp() {
           settings.notifier.channelId = channelId;
           saveSettings(req.params.id, settings);
         }
-      } else if (kind === 'wafflepot') {
+      } else if (kind === 'functspot') {
         const channelId = requestedChannel || settings.honeypot.channelId;
-        message = await postWafflepotPanel(getClient(), guild, {
+        message = await postFunctspotPanel(getClient(), guild, {
           ...settings,
           honeypot: { ...settings.honeypot, channelId }
         });
@@ -1038,13 +1039,13 @@ export function createApp() {
       let roleCreated = false;
       let emojiUploaded = 0;
       try {
-        const role = await ensureWaffleAdminRole(guild);
+        const role = await ensureFunctsAdminRole(guild);
         roleCreated = role.created;
       } catch (error) {
         return res.status(400).json({ error: error.message });
       }
       try {
-        const emoji = await uploadWaffleEmojis(guild);
+        const emoji = await uploadFunctsEmojis(guild);
         emojiUploaded = emoji.uploaded.length;
       } catch {
         /* reported below via meta */

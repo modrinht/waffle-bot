@@ -1,27 +1,27 @@
-# Waffle Bot
+# Functs Bot
 
-A complete Discord ticket bot with a waffle robot avatar and a web dashboard: tickets, giveaways, welcomes, vouches, suggestions, sticky notes, honeypot, notification roles and webhook messages. Everything is configured on the website with live Discord previews; no command memorizing.
+A complete Discord ticket bot with a monochrome function avatar and a web dashboard: tickets, giveaways, welcomes, vouches, suggestions, sticky notes, honeypot, notification roles and webhook messages. Everything is configured on the website with live Discord previews; no command memorizing.
 
-![Waffle Bot](assets/avatar.png)
+![Functs Bot](assets/avatar.png)
 
 ## What it does
 
 | Feature | How it behaves |
 | --- | --- |
 | **Tickets** | A dropdown panel (up to 25 types) opens a private channel per type. Each type has 1–30 custom questions, shown 5 per form page. Claim and Close buttons, transcript log. |
-| **Giveaways** | `/giveaway` opens a form: title, prize, winners, duration. The panel shows prize, winners, live entries, exact end time and a green **Enter** button. Persistent across restarts, automatic winners, reroll. |
+| **Giveaways** | `/giveaway` opens a form: title, prize, winners, duration. The panel shows prize, winners, live entries, exact end time and a light **Enter** button. Persistent across restarts, automatic winners, reroll. |
 | **Welcome** | Custom message with `{user}`, `{username}`, `{mention}`, `{server}`, `{count}`, `{id}` placeholders, optional embed and avatar. |
 | **Vouches** | Panel with a "Leave a vouch" button, star rating form and a clean vouch card. |
 | **Suggestions** | Submit button opens a form; each suggestion gets 👍/👎 buttons, optional thread, staff approve/reject. |
 | **Sticky notes** | Pin a message to the bottom of a channel; it reposts whenever someone talks. Up to 10 channels. |
 | **Honeypot** | Trap channel: anyone who posts gets timeout/kick/ban and the message is deleted, logged to your log channel. |
 | **Notifier** | Up to 5 role buttons; members click to add or remove a ping role. |
-| **Messages** | Broadcast as Waffle Bot, or with a custom webhook name and avatar, plus an embed. |
+| **Messages** | Broadcast as Functs Bot, or with a custom webhook name and avatar, plus an embed. |
 
 The bot also:
 
-- uploads its 16 orange waffle emojis into each server it joins,
-- creates (and wears) an orange **Waffle Bot** role with Administrator permissions,
+- uploads its 30 monochrome functs emojis into each server it joins,
+- creates (and wears) a silver **Functs Bot** role with Administrator permissions,
 - registers the slash commands per server,
 - sends a short onboarding message with the dashboard link,
 - sets its avatar and goes online.
@@ -41,7 +41,7 @@ You need two things: a Discord application (free) and somewhere to run Node.js 2
 
 ### 1. Create the Discord application
 
-1. Go to https://discord.com/developers/applications and click **New Application**. Name it **Waffle Bot**.
+1. Go to https://discord.com/developers/applications and click **New Application**. Name it **Functs Bot**.
 2. **General Information**: copy the **Application ID** (this is `DISCORD_CLIENT_ID`).
 3. **OAuth2**: click **Reset Secret**, copy the **Client Secret** (`DISCORD_CLIENT_SECRET`).
 4. **OAuth2**: add a redirect URL: `PUBLIC_URL/auth/callback` (for local testing: `http://localhost:3000/auth/callback`).
@@ -97,10 +97,10 @@ The SQLite database lives in `./data` and survives rebuilds. `restart: unless-st
 ### systemd (without Docker)
 
 ```bash
-sudo useradd -r -m -d /opt/waffle-bot waffle
-sudo cp -r . /opt/waffle-bot
-sudo cp deploy/waffle-bot.service /etc/systemd/system/
-sudo systemctl enable --now waffle-bot
+sudo useradd -r -m -d /opt/functs-bot functs
+sudo cp -r . /opt/functs-bot
+sudo cp deploy/functs-bot.service /etc/systemd/system/
+sudo systemctl enable --now functs-bot
 ```
 
 Adjust `User`, `WorkingDirectory` and `ExecStart` if you install somewhere else. The unit restarts on failure.
@@ -122,7 +122,7 @@ and add `https://bot.example.com/auth/callback` to the Discord OAuth2 redirect U
 - This is **not a self-bot**. The bot only ever acts with its own token.
 - The dashboard only lists servers where you can manage the bot. Other people cannot open your server's settings.
 - The invite uses **Administrator** because tickets need to create and delete channels, manage roles and read messages. You can lower the bot's permissions later if you prefer, but some features will stop working.
-- Every server gets an orange **Waffle Bot** role with Administrator. The bot wears it so it can always manage its channels; remove the role if you don't want it.
+- Every server gets a silver **Functs Bot** role with Administrator. The bot wears it so it can always manage its channels; remove the role if you don't want it.
 - Keep `.env` private. It is ignored by git. Never share the bot token; if it leaks, reset it in the Developer Portal.
 
 ## Limits
@@ -141,9 +141,9 @@ and add `https://bot.example.com/auth/callback` to the Discord OAuth2 redirect U
 | `/suggestionpanel` | Post the suggestion panel. |
 | `/notifierpanel` | Post the notification-role panel. |
 | `/vouch` | Leave a vouch from anywhere. |
-| `/waffle` | Show the dashboard link and bot status. |
+| `/functs` | Show the dashboard link and bot status. |
 
-All commands require **Manage Server** except `/vouch` and `/waffle`.
+All commands require **Manage Server** except `/vouch` and `/functs`.
 
 ## Project layout
 
@@ -156,7 +156,7 @@ src/
   features/           tickets, giveaways, welcome, vouches, suggestions,
                       sticky, honeypot, notifier, webhook
   web/                Express server + dashboard (vanilla JS, no build)
-assets/               avatar and orange waffle emojis
+assets/               brand images and monochrome functs emojis
 tests/                node:test suite
 scripts/              demo, emoji generator, syntax check
 deploy/               systemd unit

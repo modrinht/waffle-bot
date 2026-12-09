@@ -1,42 +1,70 @@
-export const ORANGE = '#F5A623';
-export const BLUE = '#3B82F6';
+export const ACCENT = '#C4C8CE';
+export const BLUE = '#8A9099';
 
 export const EMOJI_NAMES = [
-  'waffle_logo',
-  'waffle_star',
-  'waffle_users',
-  'waffle_pin',
-  'waffle_clock',
-  'waffle_bell',
-  'waffle_ticket',
-  'waffle_gift',
-  'waffle_heart',
-  'waffle_megaphone',
-  'waffle_shield',
-  'waffle_check',
-  'waffle_cross',
-  'waffle_lifebuoy',
-  'waffle_image',
-  'waffle_sparkles'
+  'functs_logo',
+  'functs_star',
+  'functs_users',
+  'functs_pin',
+  'functs_clock',
+  'functs_bell',
+  'functs_ticket',
+  'functs_gift',
+  'functs_heart',
+  'functs_megaphone',
+  'functs_shield',
+  'functs_check',
+  'functs_cross',
+  'functs_lifebuoy',
+  'functs_image',
+  'functs_sparkles',
+  'functs_crown',
+  'functs_trophy',
+  'functs_flame',
+  'functs_bolt',
+  'functs_lock',
+  'functs_key',
+  'functs_eye',
+  'functs_chart',
+  'functs_coin',
+  'functs_calendar',
+  'functs_link',
+  'functs_pencil',
+  'functs_trash',
+  'functs_search'
 ];
 
 export const UNICODE_EMOJI = {
-  waffle_logo: '🧇',
-  waffle_star: '⭐',
-  waffle_users: '👥',
-  waffle_pin: '📍',
-  waffle_clock: '🕒',
-  waffle_bell: '🔔',
-  waffle_ticket: '🎫',
-  waffle_gift: '🎁',
-  waffle_heart: '💖',
-  waffle_megaphone: '📣',
-  waffle_shield: '🛡️',
-  waffle_check: '✅',
-  waffle_cross: '❌',
-  waffle_lifebuoy: '🛟',
-  waffle_image: '🖼️',
-  waffle_sparkles: '✨'
+  functs_logo: 'ƒ',
+  functs_star: '⭐',
+  functs_users: '👥',
+  functs_pin: '📍',
+  functs_clock: '🕒',
+  functs_bell: '🔔',
+  functs_ticket: '🎫',
+  functs_gift: '🎁',
+  functs_heart: '💖',
+  functs_megaphone: '📣',
+  functs_shield: '🛡️',
+  functs_check: '✅',
+  functs_cross: '❌',
+  functs_lifebuoy: '🛟',
+  functs_image: '🖼️',
+  functs_sparkles: '✨',
+  functs_crown: '👑',
+  functs_trophy: '🏆',
+  functs_flame: '🔥',
+  functs_bolt: '⚡',
+  functs_lock: '🔒',
+  functs_key: '🔑',
+  functs_eye: '👁️',
+  functs_chart: '📊',
+  functs_coin: '🪙',
+  functs_calendar: '🗓️',
+  functs_link: '🔗',
+  functs_pencil: '✏️',
+  functs_trash: '🗑️',
+  functs_search: '🔍'
 };
 
 export const TICKET_ACTIONS = ['timeout', 'ban', 'kick', 'none'];
@@ -51,7 +79,7 @@ export const PREFIX_COMMAND_KEYS = [
   'check',
   'giveaway',
   'stats',
-  'waffle',
+  'functs',
   'mute',
   'jail',
   'unjail',
@@ -200,31 +228,31 @@ export function defaultSettings() {
         title: 'Tickets',
         description: PANEL_DESCRIPTION,
         selectPlaceholder: 'Choose a ticket type',
-        color: ORANGE,
-        emoji: 'waffle_ticket'
+        color: ACCENT,
+        emoji: 'functs_ticket'
       },
       types: [
-        defaultTicketType('general', 'General Support', 'Get help from the Waffle team.', 'waffle_lifebuoy', [
+        defaultTicketType('general', 'General Support', 'Get help from the Functs team.', 'functs_lifebuoy', [
           q('q1', 'Subject', 'Short summary'),
           q('q2', 'Details', 'What happened and what you need', 'paragraph', true, 10),
           q('q3', 'Proof or links', 'Screenshots, links, anything useful', 'paragraph', false, 0)
         ]),
-        defaultTicketType('ads', 'Advertisements', 'Promote your server, shop or project.', 'waffle_megaphone', [
+        defaultTicketType('ads', 'Advertisements', 'Promote your server, shop or project.', 'functs_megaphone', [
           q('q1', 'What are you advertising?', 'Short summary'),
           q('q2', 'Budget or offer', 'Example: $20, rev share, free'),
           q('q3', 'Links', 'Invite link, website, portfolio', 'paragraph', true, 3)
         ]),
-        defaultTicketType('refund', 'Refund', 'Request a refund for a purchase.', 'waffle_heart', [
+        defaultTicketType('refund', 'Refund', 'Request a refund for a purchase.', 'functs_heart', [
           q('q1', 'Order or username', 'Order ID or Minecraft username'),
           q('q2', 'Reason', 'Why do you need a refund?', 'paragraph', true, 10),
           q('q3', 'Payment proof', 'Receipt, transaction link or screenshot', 'paragraph', true, 3)
         ]),
-        defaultTicketType('media', 'Media', 'Submit content, clips or partnerships.', 'waffle_image', [
+        defaultTicketType('media', 'Media', 'Submit content, clips or partnerships.', 'functs_image', [
           q('q1', 'Platform and link', 'YouTube, TikTok, Twitch...'),
           q('q2', 'Details', 'What are you submitting?', 'paragraph', true, 10),
           q('q3', 'Audience size', 'Average views, followers or members', 'short', false, 0)
         ]),
-        defaultTicketType('anticheat', 'Anticheat Confirm Staff', 'Confirm a staff member before a screenshare.', 'waffle_shield', [
+        defaultTicketType('anticheat', 'Anticheat Confirm Staff', 'Confirm a staff member before a screenshare.', 'functs_shield', [
           q('q1', 'Minecraft username', 'Exact in-game name'),
           q('q2', 'Staff member name', 'Who is asking you to screenshare?'),
           q('q3', 'Proof', 'Screenshot of the conversation', 'paragraph', true, 3)
@@ -235,15 +263,15 @@ export function defaultSettings() {
       enabled: false,
       channelId: '',
       message: 'Welcome {user} to **{server}**! You are member **#{count}**.',
-      color: ORANGE,
+      color: ACCENT,
       embed: true,
       showAvatar: true,
       card: true,
       font: 'segoe'
     },
     giveaways: {
-      color: ORANGE,
-      emoji: 'waffle_gift',
+      color: ACCENT,
+      emoji: 'functs_gift',
       defaultDuration: '4d',
       pingRoleId: '',
       channelId: ''
@@ -256,7 +284,7 @@ export function defaultSettings() {
       enabled: true,
       channelId: '',
       panelChannelId: '',
-      color: ORANGE,
+      color: ACCENT,
       title: 'Vouches',
       description: 'Bought something or had a good experience? Leave a vouch so others can see it.\n\nPlease only vouch for real trades.',
       buttonLabel: 'Leave a vouch',
@@ -266,14 +294,14 @@ export function defaultSettings() {
       enabled: true,
       channelId: '',
       panelChannelId: '',
-      color: ORANGE,
+      color: ACCENT,
       staffRoleId: '',
       createThread: true,
       panelTitle: 'Suggestions',
       panelDescription: 'Have an idea to make the server better? We read every suggestion.\n\nVote on others with the buttons below.',
       buttonLabel: 'Submit a suggestion',
-      upEmoji: 'waffle_check',
-      downEmoji: 'waffle_cross'
+      upEmoji: 'functs_check',
+      downEmoji: 'functs_cross'
     },
     stickies: [],
     honeypot: {
@@ -286,7 +314,7 @@ export function defaultSettings() {
     notifier: {
       enabled: true,
       channelId: '',
-      color: ORANGE,
+      color: ACCENT,
       title: 'Notification Roles',
       description: 'Click a button below to get pinged. Click again to remove the role.',
       roles: []
@@ -346,7 +374,7 @@ const str = (value, max = 200, fallback = '') => {
 
 const oneLine = (value, max = 200, fallback = '') => str(value, max, fallback).replace(/\n+/g, ' ').trim();
 
-const color = (value, fallback = ORANGE) => {
+const color = (value, fallback = ACCENT) => {
   const match = typeof value === 'string' ? value.trim().match(/^#?([0-9a-fA-F]{6})$/) : null;
   return match ? `#${match[1].toUpperCase()}` : fallback;
 };
@@ -395,7 +423,7 @@ const slug = (value, index) => {
 const emojiName = (value, fallback = '') => {
   const raw = oneLine(value, 64, '');
   if (!raw) return fallback;
-  if (/^waffle_[a-z0-9_]+$/.test(raw)) return raw;
+  if (/^functs_[a-z0-9_]+$/.test(raw)) return raw;
   if (raw.length <= 12) return raw;
   return fallback;
 };
@@ -430,7 +458,7 @@ function sanitizeType(raw, index, usedIds) {
     id,
     name: oneLine(raw?.name, 80, `Ticket type ${index + 1}`),
     description: oneLine(raw?.description, 200, ''),
-    emoji: emojiName(raw?.emoji, 'waffle_ticket'),
+    emoji: emojiName(raw?.emoji, 'functs_ticket'),
     categoryId: snowflake(raw?.categoryId),
     staffRoleId: snowflake(raw?.staffRoleId),
     questions: sanitizedQuestions
@@ -529,7 +557,7 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
       description: str(panel.description, 3000, defaults.tickets.panel.description),
       selectPlaceholder: oneLine(panel.selectPlaceholder, 100, 'Choose a ticket type'),
       color: color(panel.color),
-      emoji: emojiName(panel.emoji, 'waffle_ticket')
+      emoji: emojiName(panel.emoji, 'functs_ticket')
     },
     types
   };
@@ -549,7 +577,7 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
   const g = src.giveaways || {};
   settings.giveaways = {
     color: color(g.color),
-    emoji: emojiName(g.emoji, 'waffle_gift'),
+    emoji: emojiName(g.emoji, 'functs_gift'),
     defaultDuration: durationOrDefault(g.defaultDuration),
     pingRoleId: snowflake(g.pingRoleId),
     channelId: snowflake(g.channelId)
@@ -584,8 +612,8 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
     panelTitle: oneLine(s.panelTitle, 100, 'Suggestions'),
     panelDescription: str(s.panelDescription, 2000, defaults.suggestions.panelDescription),
     buttonLabel: oneLine(s.buttonLabel, 80, 'Submit a suggestion'),
-    upEmoji: emojiName(s.upEmoji, 'waffle_check'),
-    downEmoji: emojiName(s.downEmoji, 'waffle_cross')
+    upEmoji: emojiName(s.upEmoji, 'functs_check'),
+    downEmoji: emojiName(s.downEmoji, 'functs_cross')
   };
 
   const stickies = Array.isArray(src.stickies) ? src.stickies.slice(0, 10) : [];
@@ -621,7 +649,7 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
       .map((r) => ({
         roleId: snowflake(r?.roleId),
         label: oneLine(r?.label, 80, ''),
-        emoji: emojiName(r?.emoji, 'waffle_bell')
+        emoji: emojiName(r?.emoji, 'functs_bell')
       }))
       .filter((r) => r.roleId && !usedRoles.has(r.roleId) && usedRoles.add(r.roleId))
   };
@@ -671,7 +699,7 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
   return settings;
 }
 
-export function hexToInt(hex, fallback = 0xf5a623) {
+export function hexToInt(hex, fallback = 0xc4c8ce) {
   const match = String(hex || '').match(/^#?([0-9a-fA-F]{6})$/);
   return match ? parseInt(match[1], 16) : fallback;
 }

@@ -27,7 +27,7 @@ export function formatPlaytime(seconds) {
 
 async function fetchPlayer(name) {
   const response = await fetch(`${API}${encodeURIComponent(name)}`, {
-    headers: { 'user-agent': 'WaffleBot/1.0 (dashboard bot)' },
+    headers: { 'user-agent': 'FunctsBot/1.0 (dashboard bot)' },
     signal: AbortSignal.timeout(12_000)
   });
   if (response.status === 404) throw new Error('not_found');
@@ -44,7 +44,7 @@ export function donutStatsEmbed(player) {
   const kills = Number(stats.kills || 0).toLocaleString('en-US');
   const deaths = Number(stats.deaths || 0).toLocaleString('en-US');
   return new EmbedBuilder()
-    .setColor(hexToInt('#F5A623'))
+    .setColor(hexToInt('#C4C8CE'))
     .setTitle(player.name)
     .setDescription(
       `**${player.name}** on DonutSMP${player.online ? '\n🟢 Online' : ''}`
@@ -77,7 +77,7 @@ export async function handleCommand(interaction) {
 
 function panelEmbed() {
   return new EmbedBuilder()
-    .setColor(hexToInt('#F5A623'))
+    .setColor(hexToInt('#C4C8CE'))
     .setTitle('DonutSMP stats')
     .setDescription(
       'Use `/donutstats <player>` here to show a player card with their balance, playtime, kills and deaths.\n\nPowered by [donutstats.ink](https://donutstats.ink/player)'

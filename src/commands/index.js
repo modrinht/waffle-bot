@@ -98,9 +98,9 @@ const warningsSlashCommand = new SlashCommandBuilder()
   .setDMPermission(false)
   .addUserOption((option) => option.setName('user').setDescription('Member to check (defaults to you)'));
 
-const waffleCommand = new SlashCommandBuilder()
-  .setName('waffle')
-  .setDescription('Open the Waffle Bot dashboard and help')
+const functsCommand = new SlashCommandBuilder()
+  .setName('functs')
+  .setDescription('Open the Functs Bot dashboard and help')
   .setDMPermission(false);
 
 async function ensureAdmin(interaction) {
@@ -179,7 +179,7 @@ async function postPanel(interaction, kind) {
         saveSettings(guild.id, { ...settings, notifier: { ...settings.notifier, channelId } });
       }
     }
-    await interaction.editReply({ content: `${renderEmoji(guild, 'waffle_check')} Panel posted: ${message.url}` });
+    await interaction.editReply({ content: `${renderEmoji(guild, 'functs_check')} Panel posted: ${message.url}` });
   } catch (error) {
     await interaction.editReply({ content: `Could not post the panel: ${error.message}` });
   }
@@ -237,13 +237,13 @@ export const commands = [
     execute: (interaction) => warningsCommand(interaction)
   },
   {
-    data: waffleCommand,
+    data: functsCommand,
     execute: async (interaction) => {
       const embed = new EmbedBuilder()
-        .setColor(0xf5a623)
-        .setTitle(`${renderEmoji(interaction.guild, 'waffle_logo')} Waffle Bot`)
+        .setColor(0xc4c8ce)
+        .setTitle(`${renderEmoji(interaction.guild, 'functs_logo')} Functs Bot`)
         .setDescription(
-          'Tickets, giveaways, welcome messages, vouches, suggestions, sticky notes, wafflepot, DonutStats, notification roles, logging and moderation.\n\nConfigure everything from the web dashboard.'
+          'Tickets, giveaways, welcome messages, vouches, suggestions, sticky notes, functspot, DonutStats, notification roles, logging and moderation.\n\nConfigure everything from the web dashboard.'
         )
         .addFields(
           { name: 'Giveaways', value: '`/giveaway` creates a click-to-enter giveaway.', inline: false },

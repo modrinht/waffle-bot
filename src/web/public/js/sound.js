@@ -1,6 +1,6 @@
-/* Waffle Bot UI sounds — tiny WebAudio synth, no audio files. */
+/* Functs Bot UI sounds — tiny WebAudio synth, no audio files. */
 (function () {
-  const KEY = 'waffle.sound';
+  const KEY = 'functs.sound';
   let enabled = localStorage.getItem(KEY) !== 'off';
   let ctx = null;
   let master = null;
@@ -144,7 +144,7 @@
     paintToggle();
   }
 
-  window.WaffleSound = { play: play, get enabled() { return enabled; } };
+  window.FunctsSound = { play: play, get enabled() { return enabled; } };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {

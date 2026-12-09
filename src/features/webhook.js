@@ -12,7 +12,7 @@ function buildEmbeds(guild, embed) {
   const builder = new EmbedBuilder().setColor(hexToInt(embed.color));
   if (title) builder.setTitle(title);
   if (description) builder.setDescription(description);
-  builder.setFooter({ text: 'Waffle Bot' }).setTimestamp();
+  builder.setFooter({ text: 'Functs Bot' }).setTimestamp();
   return [builder];
 }
 
@@ -30,8 +30,8 @@ export async function sendBroadcast(client, guild, payload = {}) {
 
   const me = guild.members.me;
   const permissions = channel.permissionsFor(me);
-  if (!permissions?.has('SendMessages')) throw new Error('Waffle Bot cannot send messages in that channel.');
-  if (embeds.length && !permissions.has('EmbedLinks')) throw new Error('Waffle Bot cannot embed links in that channel.');
+  if (!permissions?.has('SendMessages')) throw new Error('Functs Bot cannot send messages in that channel.');
+  if (embeds.length && !permissions.has('EmbedLinks')) throw new Error('Functs Bot cannot embed links in that channel.');
 
   const wantsIdentity = Boolean(username) || /^https?:\/\//i.test(avatarUrl);
   let message = null;
@@ -42,11 +42,11 @@ export async function sendBroadcast(client, guild, payload = {}) {
       const hooks = await channel.fetchWebhooks();
       let hook =
         hooks.find((item) => item.owner?.id === client.user.id) ||
-        hooks.find((item) => item.name === 'Waffle Bot');
-      if (!hook) hook = await channel.createWebhook({ name: 'Waffle Bot', reason: 'Waffle Bot messages' });
+        hooks.find((item) => item.name === 'Functs Bot');
+      if (!hook) hook = await channel.createWebhook({ name: 'Functs Bot', reason: 'Functs Bot messages' });
       message = await hook.send({
         content: content ? truncate(content, 2000) : undefined,
-        username: username ? truncate(username, 80) : 'Waffle Bot',
+        username: username ? truncate(username, 80) : 'Functs Bot',
         avatarURL: /^https?:\/\//i.test(avatarUrl) ? avatarUrl : undefined,
         embeds,
         allowedMentions: { parse: ['users', 'roles'] }
@@ -76,5 +76,5 @@ export async function sendBroadcast(client, guild, payload = {}) {
 }
 
 export function previewEmoji(guild) {
-  return renderEmoji(guild, 'waffle_logo');
+  return renderEmoji(guild, 'functs_logo');
 }

@@ -31,7 +31,7 @@ import {
   isDuration,
   MAX_GIVEAWAY_MS,
   MIN_GIVEAWAY_MS,
-  ORANGE
+  ACCENT
 } from '../core/settings.js';
 import { truncate } from '../core/templates.js';
 import { env } from '../core/env.js';
@@ -54,7 +54,7 @@ export const COMMANDS = [
   { key: 'giveaway', names: ['giveaway', 'gw'], usage: 'giveaway <title> | [prize] | [winners] | [4d] | [winner id]', help: 'Starts a giveaway with the Enter button. Time runs from `10s` to `1mo` (also `30m`, `12h`, `4d`). Add a user ID to pre-choose the winner.' },
   { key: 'stats', names: ['stats', 'donutstats'], usage: 'stats <ign>', help: 'Shows a DonutSMP player card.' },
   { key: 'prefix', names: ['prefix'], usage: 'prefix', help: 'Shows the current prefix.' },
-  { key: 'waffle', names: ['waffle', 'dashboard'], usage: 'waffle', help: 'Links the dashboard and support server.' },
+  { key: 'functs', names: ['functs', 'dashboard'], usage: 'functs', help: 'Links the dashboard and support server.' },
   { key: 'help', names: ['help', 'commands'], usage: 'help', help: 'Lists every prefix command.' },
   { key: 'mute', names: ['mute', 'timeout'], usage: 'mute @user [10m] <reason>', help: 'Times a member out and gives them the Muted role. Accepts `67s`, `10m`, `2h`, `1d`.' },
   { key: 'jail', names: ['jail'], usage: 'jail <time> @user <reason>', help: 'Jails a member: strips their roles and gives them only the jail channel. Time comes first, like `2h`.' },
@@ -330,7 +330,7 @@ async function giveawayCommand(message, { text }, settings) {
     .catch(() => null);
   if (!sent) return notice(message, 'I could not post the giveaway. Check my Send Messages permission.');
   setGiveawayMessage(id, sent.id);
-  return notice(message, `${renderEmoji(message.guild, 'waffle_gift')} Giveaway started: ${sent.url}`, 10_000);
+  return notice(message, `${renderEmoji(message.guild, 'functs_gift')} Giveaway started: ${sent.url}`, 10_000);
 }
 
 async function statsCommand(message, { text, prefix }, settings) {
@@ -585,7 +585,7 @@ async function pointsCommand(message, { args, prefix }, settings) {
   const level = levelSummary(getLevelRow(message.guild.id, user.id));
   const row = getPointsRow(message.guild.id, user.id);
   const embed = new EmbedBuilder()
-    .setColor(hexToInt(ORANGE))
+    .setColor(hexToInt(ACCENT))
     .setTitle(`📊 ${user.displayName || user.username}`)
     .setThumbnail(user.displayAvatarURL({ extension: 'png', size: 128 }))
     .addFields(
@@ -679,10 +679,10 @@ function prefixCommand(message, _ctx, settings) {
   );
 }
 
-function waffleCommand(message, _ctx, settings) {
+function functsCommand(message, _ctx, settings) {
   const embed = new EmbedBuilder()
-    .setColor(hexToInt(ORANGE))
-    .setTitle(`${renderEmoji(message.guild, 'waffle_logo')} Waffle Bot`)
+    .setColor(hexToInt(ACCENT))
+    .setTitle(`${renderEmoji(message.guild, 'functs_logo')} Functs Bot`)
     .setDescription(
       `Tickets, giveaways, vouches, sticky notes, moderation and more.\n\nType \`${settings.prefix.value}help\` to see every prefix command.`
     );
@@ -700,8 +700,8 @@ function helpCommand(message, _ctx, settings) {
     (command) => `\`${prefix}${command.usage}\`\n${command.help}`
   );
   const embed = new EmbedBuilder()
-    .setColor(hexToInt(ORANGE))
-    .setTitle(`${renderEmoji(message.guild, 'waffle_logo')} Prefix commands`)
+    .setColor(hexToInt(ACCENT))
+    .setTitle(`${renderEmoji(message.guild, 'functs_logo')} Prefix commands`)
     .setDescription(lines.join('\n\n') || 'No prefix commands are turned on.')
     .setFooter({ text: `Prefix: ${prefix} • change it on the dashboard` });
   return message.reply({ embeds: [embed] }).catch(() => null);
@@ -716,7 +716,7 @@ const HANDLERS = {
   giveaway: giveawayCommand,
   stats: statsCommand,
   prefix: prefixCommand,
-  waffle: waffleCommand,
+  functs: functsCommand,
   help: helpCommand,
   mute: muteCommand,
   jail: jailCommand,
@@ -732,7 +732,7 @@ const HANDLERS = {
   ai: aiCommand
 };
 
-const XP_EXEMPT = new Set(['help', 'prefix', 'waffle']);
+const XP_EXEMPT = new Set(['help', 'prefix', 'functs']);
 const commandXpAt = new Map();
 
 export function parsePrefix(content, config) {

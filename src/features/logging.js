@@ -2,12 +2,12 @@ import { AuditLogEvent, EmbedBuilder } from 'discord.js';
 import { addAudit, getSettings } from '../core/db.js';
 
 export const LOG_COLORS = {
-  orange: 0xf5a623,
+  accent: 0xc4c8ce,
   green: 0x57f287,
   red: 0xed4245,
-  blue: 0x3b82f6,
-  gray: 0x95a5a6,
-  yellow: 0xfee75c
+  blue: 0x8a9099,
+  gray: 0x6e737b,
+  yellow: 0xd8dbdf
 };
 
 const CHANNEL_TYPES = {
@@ -49,7 +49,7 @@ async function resolveChannel(guild, settings) {
 
 export async function logEvent(
   guild,
-  { kind = 'event', title, description = '', fields = [], color = LOG_COLORS.orange, actorId = null, targetId = null, summary = '' }
+  { kind = 'event', title, description = '', fields = [], color = LOG_COLORS.accent, actorId = null, targetId = null, summary = '' }
 ) {
   if (!guild) return;
   try {

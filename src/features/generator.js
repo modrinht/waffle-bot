@@ -3,8 +3,8 @@ import { getMeta, getSettings, saveSettings, setMeta } from '../core/db.js';
 import { hexToInt } from '../core/settings.js';
 
 const P = PermissionFlagsBits;
-const REASON = 'Waffle Bot server generator';
-const UNDO_REASON = 'Waffle Bot generator undo';
+const REASON = 'Functs Bot server generator';
+const UNDO_REASON = 'Functs Bot generator undo';
 
 const undoKey = (guildId) => `generator_undo_${guildId}`;
 const lastKey = (guildId) => `generator_last_${guildId}`;
@@ -136,7 +136,7 @@ export const SERVER_PLAN = {
     { name: '🎨 Content Creator', color: '#E91E63', perms: [P.EmbedLinks, P.AttachFiles], hoist: true, mentionable: true },
     { name: '🔵 Member', color: '#3498DB', perms: [], member: true },
     { name: '🔔 Giveaway Pings', color: '#57F287', perms: [], mentionable: true },
-    { name: '📢 Announcement Pings', color: '#F5A623', perms: [], mentionable: true },
+    { name: '📢 Announcement Pings', color: '#C4C8CE', perms: [], mentionable: true },
     { name: '🎉 Event Pings', color: '#EB459E', perms: [], mentionable: true },
     { name: '🏆 Big Giveaway Pings', color: '#FEE75C', perms: [], mentionable: true },
     { name: '🎬 Stream Pings', color: '#9146FF', perms: [], mentionable: true },
@@ -157,7 +157,7 @@ export const SERVER_PLAN = {
     { name: '⚡ Level 35 | Veteran', color: '#9B59B6', perms: [] },
     { name: '🌞 Level 40 | Legend', color: '#57F287', perms: [] },
     { name: '🏆 Level 50 | Champion', color: '#EB459E', perms: [] },
-    { name: '🪃 Level 100 | Immortal', color: '#F5A623', perms: [] },
+    { name: '🪃 Level 100 | Immortal', color: '#C4C8CE', perms: [] },
     { name: '🪽 Level 125 | Divine', color: '#FEE75C', perms: [] },
     { name: '🌐 NA EAST', color: '#3498DB', perms: [], mentionable: true },
     { name: '🌐 EUROPE', color: '#2ECC71', perms: [], mentionable: true }
@@ -329,7 +329,7 @@ export async function undoGeneration(guild) {
   }
   const me = guild.members.me;
   if (!me?.permissions.has(P.ManageChannels) || !me.permissions.has(P.ManageRoles)) {
-    throw new Error('Waffle Bot needs the Manage Channels and Manage Roles permissions.');
+    throw new Error('Functs Bot needs the Manage Channels and Manage Roles permissions.');
   }
 
   const errors = [];
@@ -513,10 +513,10 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
   const startedAt = Date.now();
   const me = guild.members.me;
   if (!me?.permissions.has(P.ManageChannels)) {
-    throw new Error('Waffle Bot needs the Manage Channels permission.');
+    throw new Error('Functs Bot needs the Manage Channels permission.');
   }
   if (!me.permissions.has(P.ManageRoles)) {
-    throw new Error('Waffle Bot needs the Manage Roles permission.');
+    throw new Error('Functs Bot needs the Manage Roles permission.');
   }
 
   const doChannels = scope !== 'roles';

@@ -14,7 +14,7 @@ const MUTE_ROLE_NAME = '🔇 Muted';
 const JAIL_CATEGORY_NAME = '⛓️︱Jail';
 const JAIL_CHANNEL_NAME = '💬︱jail';
 const NOTE_PREFIX = 'Saved roles:';
-const REASON = 'Waffle Bot punishment role';
+const REASON = 'Functs Bot punishment role';
 
 const JAIL_ALLOW = [
   P.ViewChannel,
@@ -70,7 +70,7 @@ async function ensureOverwrite(channel, id, spec) {
 
 export async function ensurePunishmentRoles(guild) {
   const me = guild.members.me;
-  if (!me?.permissions.has(P.ManageRoles)) throw new Error('Waffle Bot needs the Manage Roles permission.');
+  if (!me?.permissions.has(P.ManageRoles)) throw new Error('Functs Bot needs the Manage Roles permission.');
   let settings = getSettings(guild.id);
   let jailRole =
     (settings.moderation?.jailRoleId && guild.roles.cache.get(settings.moderation.jailRoleId)) ||
@@ -113,7 +113,7 @@ export async function ensurePunishmentRoles(guild) {
 
 export async function ensureJailChannel(guild, jailRole, muteRole) {
   const me = guild.members.me;
-  if (!me?.permissions.has(P.ManageChannels)) throw new Error('Waffle Bot needs the Manage Channels permission.');
+  if (!me?.permissions.has(P.ManageChannels)) throw new Error('Functs Bot needs the Manage Channels permission.');
   let settings = getSettings(guild.id);
   const staff = staffRoleIds(settings);
 
@@ -202,7 +202,7 @@ async function sweepJailVisibility(guild, jailRole, channelId, categoryId) {
     const existing = channel.permissionOverwrites.cache.get(jailRole.id);
     if (existing && existing.deny.has(P.ViewChannel) && !existing.allow.has(P.ViewChannel)) continue;
     const changed = await channel.permissionOverwrites
-      .edit(jailRole.id, { ViewChannel: false }, { reason: 'Waffle Bot jail isolation' })
+      .edit(jailRole.id, { ViewChannel: false }, { reason: 'Functs Bot jail isolation' })
       .then(() => true)
       .catch(() => false);
     if (changed) updated += 1;
@@ -212,7 +212,7 @@ async function sweepJailVisibility(guild, jailRole, channelId, categoryId) {
 
 function noteContent({ member, moderator, reason, durationMs, endsAt, roleIds, punishmentId }) {
   return [
-    `🔒 <@${member.id}> jailed by ${moderator ? `<@${moderator.id}>` : 'Waffle Bot'}`,
+    `🔒 <@${member.id}> jailed by ${moderator ? `<@${moderator.id}>` : 'Functs Bot'}`,
     `Reason: ${reason}`,
     `Time: ${durationLabel(durationMs)} (releases <t:${Math.floor(endsAt / 1000)}:R>)`,
     `Punishment: ${punishmentId}`,
@@ -269,7 +269,7 @@ export async function jailMember({ guild, member, durationMs, reason, moderator 
     .filter((role) => role.id !== guild.id && !role.managed && role.id !== jailRole.id && role.id !== muteRole.id)
     .map((role) => role.id);
   const reasonText = String(reason || '').slice(0, 400) || 'No reason provided';
-  const actor = moderator?.user?.tag || 'Waffle Bot';
+  const actor = moderator?.user?.tag || 'Functs Bot';
   await sweepJailVisibility(guild, jailRole, channel.id, category.id);
   try {
     await member.roles.set([...savedRoleIds, jailRole.id], `${actor}: jail`);
@@ -334,7 +334,7 @@ export async function releaseJail(guild, userId, { moderator = null, reason = 'T
     return { ok: true, member: null, restored: 0, lostRoles: false };
   }
 
-  const actor = moderator?.user?.tag || 'Waffle Bot';
+  const actor = moderator?.user?.tag || 'Functs Bot';
   if (!saved.length) {
     if (jailRole && member.roles.cache.has(jailRole.id)) {
       const removed = await member.roles
@@ -375,7 +375,7 @@ export async function muteMember({ guild, member, durationMs, reason, moderator 
   const existing = getActivePunishment(guild.id, member.id, 'mute');
   if (existing) endPunishment(existing.id);
   const endsAt = Date.now() + durationMs;
-  const actor = moderator?.user?.tag || 'Waffle Bot';
+  const actor = moderator?.user?.tag || 'Functs Bot';
   await member.roles.add(muteRole, `${actor}: mute`).catch((error) => {
     throw new Error(`I could not add the Muted role: ${error.message}`);
   });
@@ -398,15 +398,15 @@ export async function reapplyPunishment(member) {
   if (jail || mute) {
     const { jailRole, muteRole } = await ensurePunishmentRoles(member.guild).catch(() => ({ jailRole: null, muteRole: null }));
     if (jail && jailRole && !member.roles.cache.has(jailRole.id)) {
-      await member.roles.add(jailRole, 'Waffle Bot: jail re-applied after rejoin').catch(() => null);
+      await member.roles.add(jailRole, 'Functs Bot: jail re-applied after rejoin').catch(() => null);
     }
     if (mute && muteRole && !member.roles.cache.has(muteRole.id)) {
-      await member.roles.add(muteRole, 'Waffle Bot: mute re-applied after rejoin').catch(() => null);
+      await member.roles.add(muteRole, 'Functs Bot: mute re-applied after rejoin').catch(() => null);
     }
   }
   if (mute) {
     const ms = remaining(mute);
-    if (ms > 0) await member.timeout(ms, 'Waffle Bot: mute re-applied after rejoin').catch(() => null);
+    if (ms > 0) await member.timeout(ms, 'Functs Bot: mute re-applied after rejoin').catch(() => null);
   }
 }
 
@@ -425,14 +425,14 @@ async function reconcileGuild(guild) {
     const member = await guild.members.fetch(row.user_id).catch(() => null);
     if (!member) continue;
     if (row.kind === 'jail' && jailRole && !member.roles.cache.has(jailRole.id)) {
-      await member.roles.add(jailRole, 'Waffle Bot: jail re-applied').catch(() => null);
+      await member.roles.add(jailRole, 'Functs Bot: jail re-applied').catch(() => null);
     }
     if (row.kind === 'mute') {
       if (muteRole && !member.roles.cache.has(muteRole.id)) {
-        await member.roles.add(muteRole, 'Waffle Bot: mute re-applied').catch(() => null);
+        await member.roles.add(muteRole, 'Functs Bot: mute re-applied').catch(() => null);
       }
       const ms = row.ends_at ? row.ends_at - now : 0;
-      if (ms > 0) await member.timeout(ms, 'Waffle Bot: mute re-applied').catch(() => null);
+      if (ms > 0) await member.timeout(ms, 'Functs Bot: mute re-applied').catch(() => null);
     }
   }
 }
@@ -471,7 +471,7 @@ export function startJailScheduler(client) {
             : guild.roles.cache.find((role) => role.name === MUTE_ROLE_NAME && !role.managed);
           const member = await guild.members.fetch(row.user_id).catch(() => null);
           if (member && muteRole && member.roles.cache.has(muteRole.id)) {
-            await member.roles.remove(muteRole, 'Waffle Bot: mute time served').catch(() => null);
+            await member.roles.remove(muteRole, 'Functs Bot: mute time served').catch(() => null);
           }
           endPunishment(row.id);
         }

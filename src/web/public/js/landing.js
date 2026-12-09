@@ -95,7 +95,7 @@ function toast(message, error = false, kind = '') {
   node.className = `toast ${error ? 'error' : kind}`;
   node.textContent = message;
   wrap.appendChild(node);
-  window.WaffleSound?.play(error ? 'error' : 'success');
+  window.FunctsSound?.play(error ? 'error' : 'success');
   setTimeout(() => node.remove(), 5000);
 }
 

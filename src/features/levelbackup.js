@@ -3,11 +3,11 @@ import { allLevelRows, getSettings, importLevelRows, saveSettings } from '../cor
 
 // Render's free disk is wiped on every deploy. Level XP and the dashboard
 // settings are mirrored to a private Discord channel so both survive redeploys.
-const CHANNEL_NAME = 'waffle-level-backup';
+const CHANNEL_NAME = 'functs-level-backup';
 const FILE_NAME = 'levels.json';
-const MARKER = 'Waffle level backup';
+const MARKER = 'Functs level backup';
 const SETTINGS_FILE_NAME = 'settings.json';
-const SETTINGS_MARKER = 'Waffle settings backup';
+const SETTINGS_MARKER = 'Functs settings backup';
 const P = PermissionFlagsBits;
 const BACKUP_INTERVAL_MS = 5 * 60_000;
 const LEVEL_DEBOUNCE_MS = 45_000;
@@ -48,7 +48,7 @@ async function ensureBackupChannel(guild) {
           ]
         }
       ],
-      reason: 'Waffle Bot level backup'
+      reason: 'Functs Bot level backup'
     })
     .catch(() => null);
   return channel;

@@ -14,7 +14,7 @@ export const LEVEL_TIERS = [
   { level: 35, name: '⚡ Level 35 | Veteran', label: '⚡ Veteran', color: '#9B59B6' },
   { level: 40, name: '🌞 Level 40 | Legend', label: '🌞 Legend', color: '#57F287' },
   { level: 50, name: '🏆 Level 50 | Champion', label: '🏆 Champion', color: '#EB459E' },
-  { level: 100, name: '🪃 Level 100 | Immortal', label: '🪃 Immortal', color: '#F5A623' },
+  { level: 100, name: '🪃 Level 100 | Immortal', label: '🪃 Immortal', color: '#C4C8CE' },
   { level: 125, name: '🪽 Level 125 | Divine', label: '🪽 Divine', color: '#FEE75C' },
   { level: 150, name: '🌊 Level 150 | Mythic', label: '🌊 Mythic', color: '#00BFFF' },
   { level: 200, name: '🌌 Level 200 | Celestial', label: '🌌 Celestial', color: '#9B59B6' },
@@ -22,7 +22,7 @@ export const LEVEL_TIERS = [
   { level: 400, name: '☄️ Level 400 | Cosmic', label: '☄️ Cosmic', color: '#E67E22' },
   { level: 500, name: '🌠 Level 500 | Starborn', label: '🌠 Starborn', color: '#EB459E' },
   { level: 750, name: '🔱 Level 750 | Ascended', label: '🔱 Ascended', color: '#57F287' },
-  { level: 1000, name: '🧇 Level 1000 | Waffle God', label: '🧇 Waffle God', color: '#F5A623' }
+  { level: 1000, name: 'ƒ Level 1000 | Functs God', label: 'ƒ Functs God', color: '#C4C8CE' }
 ];
 
 export const MAX_LEVEL = 1000;
@@ -81,7 +81,7 @@ async function ensureLevelRole(guild, level) {
         name: `Level ${level}`,
         colors: { primaryColor: hexToInt(tier.color) },
         permissions: [],
-        reason: 'Waffle Bot level role'
+        reason: 'Functs Bot level role'
       })
       .catch(() => null);
   }
@@ -141,8 +141,8 @@ export async function applyLevelUp(guild, member, level, settings, fromLevel = l
         levelRoleNumber(role.name) !== null &&
         member.roles?.cache?.has(role.id)
     );
-    if (stale.length) await member.roles.remove(stale, 'Waffle Bot level up').catch(() => null);
-    if (!member.roles?.cache?.has(next.id)) await member.roles.add(next, 'Waffle Bot level up').catch(() => null);
+    if (stale.length) await member.roles.remove(stale, 'Functs Bot level up').catch(() => null);
+    if (!member.roles?.cache?.has(next.id)) await member.roles.add(next, 'Functs Bot level up').catch(() => null);
   }
   if (settings.levels?.announce !== false) {
     const channel = announceChannel(guild, settings);

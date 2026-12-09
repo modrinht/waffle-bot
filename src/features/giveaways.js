@@ -44,7 +44,7 @@ export const prefixes = ['gw:'];
 function hostName(client, giveaway) {
   const guild = client.guilds.cache.get(giveaway.guild_id);
   const member = guild?.members.cache.get(giveaway.host_id);
-  return member?.displayName || member?.user?.username || 'Waffle Bot';
+  return member?.displayName || member?.user?.username || 'Functs Bot';
 }
 
 function buildEmbed(client, giveaway, options = {}) {
@@ -243,7 +243,7 @@ export async function handleModal(interaction) {
   setGiveawayMessage(id, message.id);
 
   return interaction.editReply({
-    content: `${renderEmoji(guild, 'waffle_gift')} Giveaway started: ${message.url}${
+    content: `${renderEmoji(guild, 'functs_gift')} Giveaway started: ${message.url}${
       presetWinner.userId ? ` · preset winner <@${presetWinner.userId}>` : ''
     }`
   });
@@ -321,10 +321,10 @@ export async function handleButton(interaction) {
     const settings = getSettings(guild.id);
     try {
       let category = guild.channels.cache.find(
-        (channel) => channel.type === ChannelType.GuildCategory && channel.name === 'Waffle Claims'
+        (channel) => channel.type === ChannelType.GuildCategory && channel.name === 'Functs Claims'
       );
       if (!category) {
-        category = await guild.channels.create({ name: 'Waffle Claims', type: ChannelType.GuildCategory });
+        category = await guild.channels.create({ name: 'Functs Claims', type: ChannelType.GuildCategory });
       }
       const staffRoleId = settings.staffRoleId || settings.tickets.staffRoleId;
       const overwrites = [
@@ -371,7 +371,7 @@ export async function handleButton(interaction) {
 
       const embed = new EmbedBuilder()
         .setColor(hexToInt(settings.giveaways.color))
-        .setTitle(`${renderEmoji(guild, 'waffle_gift')} Prize claim`)
+        .setTitle(`${renderEmoji(guild, 'functs_gift')} Prize claim`)
         .setDescription(
           `**${truncate(giveaway.prize, 200)}**\n\nWinner: <@${interaction.user.id}>\nHost: <@${giveaway.host_id}>\n\nA staff member will deliver your prize here.`,
         )

@@ -33,7 +33,7 @@ export async function ensureMemberRole(guild) {
       hoist: false,
       mentionable: false,
       permissions: [],
-      reason: 'Waffle Bot auto member role'
+      reason: 'Functs Bot auto member role'
     })
     .catch(() => null);
   if (!role) return null;
@@ -47,6 +47,6 @@ export async function applyMemberRole(member) {
   const role = await ensureMemberRole(member.guild);
   if (!role) return false;
   if (member.roles.cache.has(role.id)) return true;
-  const added = await member.roles.add(role, 'Waffle Bot member role').then(() => true).catch(() => false);
+  const added = await member.roles.add(role, 'Functs Bot member role').then(() => true).catch(() => false);
   return added;
 }

@@ -5,7 +5,7 @@ import { fontFamily } from './settings.js';
 
 const WIDTH = 1024;
 const HEIGHT = 500;
-const BG_PATH = path.join(env.root, 'assets', 'waffle-bg.png');
+const BG_PATH = path.join(env.root, 'assets', 'functs-bg.png');
 
 let bgPromise = null;
 function background() {
@@ -45,11 +45,11 @@ function drawAvatar(ctx, image, cx, cy, radius) {
   } else {
     ctx.fillStyle = '#3a2a12';
     ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-    ctx.fillStyle = '#f5a623';
+    ctx.fillStyle = '#c4c8ce';
     ctx.font = `bold ${Math.round(radius * 0.9)}px "Segoe UI"`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('🧇', cx, cy + 4);
+    ctx.fillText('ƒ', cx, cy + 4);
   }
   ctx.restore();
   ctx.beginPath();
@@ -132,7 +132,7 @@ export async function renderTrustCard({ username, avatarUrl, vouches = 0, scams 
 
   const trust = trustScore(vouches, scams);
   const label = trustLabel(trust, scams);
-  const barColor = trust >= 75 ? '#57f287' : trust >= 40 ? '#f5a623' : '#ed4245';
+  const barColor = trust >= 75 ? '#57f287' : trust >= 40 ? '#c4c8ce' : '#ed4245';
 
   const avatar = await avatarImage(avatarUrl);
   drawAvatar(ctx, avatar, WIDTH / 2, 150, 78);

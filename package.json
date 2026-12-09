@@ -1,9 +1,9 @@
 {
-  "name": "waffle-bot",
+  "name": "functs-bot",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Waffle Bot - tickets, giveaways, welcome, vouches, suggestions, sticky notes, honeypot, notifier and broadcast messages with a web dashboard.",
+  "description": "Functs Bot - tickets, giveaways, welcome, vouches, suggestions, sticky notes, honeypot, notifier and broadcast messages with a web dashboard.",
   "engines": {
     "node": ">=24"
   },

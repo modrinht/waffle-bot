@@ -186,7 +186,7 @@ export async function handleModal(interaction) {
   };
   const sent = await channel.send(vouchMessagePayload(interaction.guild, settings, vouch, target, counts));
   return interaction.reply({
-    content: `${renderEmoji(interaction.guild, scam ? 'waffle_cross' : 'waffle_heart')} ${
+    content: `${renderEmoji(interaction.guild, scam ? 'functs_cross' : 'functs_heart')} ${
       scam ? 'Scam vouch submitted' : 'Thanks for your vouch'
     }! ${sent.url}`,
     flags: MessageFlags.Ephemeral

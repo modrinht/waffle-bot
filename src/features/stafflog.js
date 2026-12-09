@@ -11,7 +11,7 @@ export function staffMovementChannelId(settings) {
   );
 }
 
-export async function logStaffMovement(guild, { title, description = '', color = 0xf5a623, fields = [] }) {
+export async function logStaffMovement(guild, { title, description = '', color = 0xc4c8ce, fields = [] }) {
   if (!guild) return false;
   try {
     const settings = getSettings(guild.id);

@@ -15,7 +15,7 @@ import {
   initDb,
   setMeta
 } from './core/db.js';
-import { ensureWaffleAdminRole, uploadWaffleEmojis } from './core/assets.js';
+import { ensureFunctsAdminRole, uploadFunctsEmojis } from './core/assets.js';
 import { commands, commandMap } from './commands/index.js';
 import { routeComponent, handleMessage, handleMemberAdd, memberRole, reactionroles } from './features/index.js';
 import { ensureFeatureChannels } from './features/channels.js';
@@ -57,8 +57,8 @@ async function setupGuild(guild) {
     console.warn(`[setup] level restore in ${guild.name}: ${error.message}`);
   }
   try {
-    const { created } = await ensureWaffleAdminRole(guild);
-    if (created) console.log(`[setup] created "Waffle Bot" admin role in ${guild.name}`);
+    const { created } = await ensureFunctsAdminRole(guild);
+    if (created) console.log(`[setup] created "Functs Bot" admin role in ${guild.name}`);
   } catch (error) {
     console.warn(`[setup] role in ${guild.name}: ${error.message}`);
   }
@@ -73,7 +73,7 @@ async function setupGuild(guild) {
     console.warn(`[setup] level roles in ${guild.name}: ${error.message}`);
   }
   try {
-    const emoji = await uploadWaffleEmojis(guild);
+    const emoji = await uploadFunctsEmojis(guild);
     if (emoji.uploaded.length) {
       console.log(`[setup] uploaded ${emoji.uploaded.length} emojis in ${guild.name}`);
     }
@@ -119,7 +119,7 @@ async function sendOnboarding(guild) {
     );
   if (!channel) return;
   const content = [
-    `## 🧇 Thanks for adding Waffle Bot!`,
+    `## ƒ Thanks for adding Functs Bot!`,
     '',
     'Everything is configured from the web dashboard, not with long command lists.',
     '',
@@ -136,9 +136,12 @@ async function sendOnboarding(guild) {
 
 async function setBotProfile() {
   try {
-    const version = 'waffle-profile-1';
+    const version = 'functs-profile-2';
     if (getMeta('profile_version') === version) return;
-    // Static logo as the pfp, the animated GIF as the profile banner.
+    // Static function mark as the pfp, the wordmark banner behind it.
+    if (client.user.username !== 'Functs Bot') {
+      await client.user.setUsername('Functs Bot').catch((error) => console.warn('[bot] could not rename:', error.message));
+    }
     await client.user.setAvatar(fs.readFileSync(env.avatarPath));
     await client.user
       .setBanner(fs.readFileSync(env.bannerPath))
@@ -185,7 +188,7 @@ export async function startBot() {
       }
       client.user.setPresence({
         status: 'online',
-        activities: [{ name: 'Best Discord Bot | Waffle Bot', type: ActivityType.Watching }]
+        activities: [{ name: 'Best Discord Bot | Functs Bot', type: ActivityType.Watching }]
       });
       for (const guild of client.guilds.cache.values()) {
         await setupGuild(guild);

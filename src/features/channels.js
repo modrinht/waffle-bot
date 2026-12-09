@@ -1,14 +1,14 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { getSettings, saveSettings } from '../core/db.js';
-import { postWafflepotPanel } from './honeypot.js';
+import { postFunctspotPanel } from './honeypot.js';
 import { postDonutStatsPanel } from './donutstats.js';
 
-const CATEGORY_NAME = '🧇︱Waffle Bot';
+const CATEGORY_NAME = 'ƒ︱Functs Bot';
 
 export async function ensureFeatureChannels(guild, { force = false } = {}) {
   const me = guild.members.me;
   if (!me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
-    return { created: [], error: 'Waffle Bot needs Manage Channels to create the channels.' };
+    return { created: [], error: 'Functs Bot needs Manage Channels to create the channels.' };
   }
   if (!force && getSettings(guild.id).setup?.autoChannels === false) {
     return { created: [], skipped: true };
@@ -60,9 +60,9 @@ export async function ensureFeatureChannels(guild, { force = false } = {}) {
   settings.suggestions.channelId = suggestions.id;
   if (!settings.suggestions.panelChannelId) settings.suggestions.panelChannelId = suggestions.id;
 
-  const wafflepot = await ensure(settings.honeypot.channelId, '🧇︱wafflepot');
-  settings.honeypot.channelId = wafflepot.id;
-  if (wafflepot.created) settings.honeypot.enabled = true;
+  const functspot = await ensure(settings.honeypot.channelId, 'ƒ︱functspot');
+  settings.honeypot.channelId = functspot.id;
+  if (functspot.created) settings.honeypot.enabled = true;
 
   settings.notifier.channelId = (await ensure(settings.notifier.channelId, '🔔︱notifier')).id;
 
@@ -103,8 +103,8 @@ export async function ensureFeatureChannels(guild, { force = false } = {}) {
   saveSettings(guild.id, settings);
 
   if (settings.honeypot.enabled) {
-    await postWafflepotPanel(guild.client, guild, settings).catch((error) =>
-      console.error('[channels] wafflepot panel:', error.message)
+    await postFunctspotPanel(guild.client, guild, settings).catch((error) =>
+      console.error('[channels] functspot panel:', error.message)
     );
   }
   if (settings.donutstats.enabled) {

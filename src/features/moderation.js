@@ -189,17 +189,17 @@ async function handleSwear(message, member, settings, hit) {
   });
   const escalation = escalationFor(count, moderation.escalation);
   let outcome = '';
-  let color = LOG_COLORS.orange;
+  let color = LOG_COLORS.accent;
   if (escalation?.action === 'ban') {
     const banned = await member
-      .ban({ reason: `Waffle Bot: ${count} warnings (blocked words)` })
+      .ban({ reason: `Functs Bot: ${count} warnings (blocked words)` })
       .then(() => true)
       .catch(() => false);
     color = LOG_COLORS.red;
     outcome = banned ? 'You reached the final warning and were **permanently banned**.' : 'You reached the final warning. Staff will review this.';
   } else if (escalation?.action === 'timeout' && escalation.minutes) {
     const muted = await member
-      .timeout(escalation.minutes * 60_000, `Waffle Bot: ${count} warnings (blocked words)`)
+      .timeout(escalation.minutes * 60_000, `Functs Bot: ${count} warnings (blocked words)`)
       .then(() => true)
       .catch(() => false);
     color = LOG_COLORS.red;
@@ -249,7 +249,7 @@ async function handleSpam(message, member, settings, reason) {
   let muted = false;
   if (sourceCount >= moderation.spamWarnings && sourceCount % moderation.spamWarnings === 0) {
     muted = await member
-      .timeout(moderation.spamMuteMinutes * 60_000, `Waffle Bot: spam (${sourceCount} spam warnings)`)
+      .timeout(moderation.spamMuteMinutes * 60_000, `Functs Bot: spam (${sourceCount} spam warnings)`)
       .then(() => true)
       .catch(() => false);
     if (muted) {
@@ -274,7 +274,7 @@ async function handleSpam(message, member, settings, reason) {
     kind: 'moderation-spam',
     title: '⏱️ Anti-spam triggered',
     description: `<@${member.id}> in <#${message.channelId}>`,
-    color: muted ? LOG_COLORS.red : LOG_COLORS.orange,
+    color: muted ? LOG_COLORS.red : LOG_COLORS.accent,
     targetId: member.id,
     fields: [
       { name: 'Reason', value: reason, inline: true },
@@ -334,7 +334,7 @@ export async function warningsCommand(interaction) {
   const total = warningCount(guild.id, target.id);
   const swear = warningCount(guild.id, target.id, 'swear');
   const spam = warningCount(guild.id, target.id, 'spam');
-  const color = total >= 9 ? LOG_COLORS.red : total >= 3 ? LOG_COLORS.orange : LOG_COLORS.green;
+  const color = total >= 9 ? LOG_COLORS.red : total >= 3 ? LOG_COLORS.accent : LOG_COLORS.green;
 
   const embed = new EmbedBuilder()
     .setColor(color)

@@ -71,12 +71,12 @@ export function ticketIntroPayload(guild, settings, type, member, answers) {
     .setCustomId('ticket:claim')
     .setLabel('Claim')
     .setStyle(ButtonStyle.Primary)
-    .setEmoji(emojiComponent(guild, 'waffle_check') || '✅');
+    .setEmoji(emojiComponent(guild, 'functs_check') || '✅');
   const closeButton = new ButtonBuilder()
     .setCustomId('ticket:close')
     .setLabel('Close')
     .setStyle(ButtonStyle.Danger)
-    .setEmoji(emojiComponent(guild, 'waffle_cross') || '✖️');
+    .setEmoji(emojiComponent(guild, 'functs_cross') || '✖️');
 
   return {
     content: `<@${member.id}>${type.staffRoleId || settings.tickets.staffRoleId ? ` <@&${type.staffRoleId || settings.tickets.staffRoleId}>` : ''}`,
@@ -90,14 +90,14 @@ export function vouchPanelPayload(guild, settings) {
   const config = settings.vouches;
   const embed = new EmbedBuilder()
     .setColor(hexToInt(config.color))
-    .setTitle(truncate(`${renderEmoji(guild, 'waffle_heart')} ${config.title}`.trim(), 256))
+    .setTitle(truncate(`${renderEmoji(guild, 'functs_heart')} ${config.title}`.trim(), 256))
     .setDescription(truncate(config.description, 4000) || 'Share your experience with us.');
 
   const button = new ButtonBuilder()
     .setCustomId('vouch:open')
     .setLabel(truncate(config.buttonLabel, 80))
     .setStyle(ButtonStyle.Primary)
-    .setEmoji(emojiComponent(guild, 'waffle_heart') || '💖');
+    .setEmoji(emojiComponent(guild, 'functs_heart') || '💖');
 
   return { embeds: [embed], components: [row(button)] };
 }
@@ -149,14 +149,14 @@ export function suggestionPanelPayload(guild, settings) {
   const config = settings.suggestions;
   const embed = new EmbedBuilder()
     .setColor(hexToInt(config.color))
-    .setTitle(truncate(`${renderEmoji(guild, 'waffle_sparkles')} ${config.panelTitle}`.trim(), 256))
+    .setTitle(truncate(`${renderEmoji(guild, 'functs_sparkles')} ${config.panelTitle}`.trim(), 256))
     .setDescription(truncate(config.panelDescription, 4000) || 'Share your ideas with us.');
 
   const button = new ButtonBuilder()
     .setCustomId('suggest:open')
     .setLabel(truncate(config.buttonLabel, 80))
     .setStyle(ButtonStyle.Primary)
-    .setEmoji(emojiComponent(guild, 'waffle_sparkles') || '✨');
+    .setEmoji(emojiComponent(guild, 'functs_sparkles') || '✨');
 
   return { embeds: [embed], components: [row(button)] };
 }
@@ -182,7 +182,7 @@ export function suggestionMessagePayload(guild, settings, suggestion, votes) {
       { name: 'Votes', value: `${renderEmoji(guild, config.upEmoji) || '👍'} ${votes.up} • ${renderEmoji(guild, config.downEmoji) || '👎'} ${votes.down}`, inline: true },
       { name: 'Author', value: `<@${suggestion.user_id}>`, inline: true }
     )
-    .setFooter({ text: 'Waffle Bot • Suggestions' })
+    .setFooter({ text: 'Functs Bot • Suggestions' })
     .setTimestamp(Number(suggestion.created_at) || Date.now());
 
   const up = new ButtonBuilder()
@@ -211,7 +211,7 @@ export function notifierPanelPayload(guild, settings) {
   const config = settings.notifier;
   const embed = new EmbedBuilder()
     .setColor(hexToInt(config.color))
-    .setTitle(truncate(`${renderEmoji(guild, 'waffle_bell')} ${config.title}`.trim(), 256))
+    .setTitle(truncate(`${renderEmoji(guild, 'functs_bell')} ${config.title}`.trim(), 256))
     .setDescription(truncate(config.description, 4000) || 'Choose your notification roles.');
 
   const buttons = config.roles.slice(0, 5).map((entry) => {
@@ -262,7 +262,7 @@ function durationLabel(ms) {
   return `${minutes}m`;
 }
 
-export function giveawayEmbed(guild, settings, giveaway, { count = 0, hostName = 'Waffle Bot', ended = false, winners = [] } = {}) {
+export function giveawayEmbed(guild, settings, giveaway, { count = 0, hostName = 'Functs Bot', ended = false, winners = [] } = {}) {
   const config = settings.giveaways;
   const ends = Math.floor(Number(giveaway.ends_at) / 1000);
   if (ended) {
@@ -293,13 +293,13 @@ export function giveawayEmbed(guild, settings, giveaway, { count = 0, hostName =
   const embed = new EmbedBuilder()
     .setColor(hexToInt(config.color))
     .setTitle(truncate(`${renderEmoji(guild, config.emoji)} ${giveaway.title}`.trim(), 256))
-    .setDescription(`${renderEmoji(guild, 'waffle_bell')} Click **Enter** to join`)
+    .setDescription(`${renderEmoji(guild, 'functs_bell')} Click **Enter** to join`)
     .addFields(
-      { name: `${renderEmoji(guild, 'waffle_star')} Prize`, value: `**${truncate(giveaway.prize, 1024)}**`, inline: false },
-      { name: `${renderEmoji(guild, 'waffle_users')} Winners`, value: `**${giveaway.winners}**`, inline: false },
-      { name: `${renderEmoji(guild, 'waffle_pin')} Entries`, value: `**${count}**`, inline: false },
+      { name: `${renderEmoji(guild, 'functs_star')} Prize`, value: `**${truncate(giveaway.prize, 1024)}**`, inline: false },
+      { name: `${renderEmoji(guild, 'functs_users')} Winners`, value: `**${giveaway.winners}**`, inline: false },
+      { name: `${renderEmoji(guild, 'functs_pin')} Entries`, value: `**${count}**`, inline: false },
       {
-        name: `${renderEmoji(guild, 'waffle_clock')} Ends`,
+        name: `${renderEmoji(guild, 'functs_clock')} Ends`,
         value: `<t:${ends}:R> (<t:${ends}:f>)`,
         inline: false
       }
@@ -314,7 +314,7 @@ export function giveawayComponents(guild, giveaway, { ended = false, showReroll 
     .setCustomId(`gw:enter:${giveaway.id}`)
     .setLabel('Enter')
     .setStyle(ButtonStyle.Success)
-    .setEmoji(emojiComponent(guild, 'waffle_heart') || '💚');
+    .setEmoji(emojiComponent(guild, 'functs_heart') || '💚');
   const buttons = [enter];
   if (showReroll) {
     buttons.push(
@@ -322,20 +322,20 @@ export function giveawayComponents(guild, giveaway, { ended = false, showReroll 
         .setCustomId(`gw:reroll:${giveaway.id}`)
         .setLabel('Reroll')
         .setStyle(ButtonStyle.Secondary)
-        .setEmoji(emojiComponent(guild, 'waffle_sparkles') || '✨')
+        .setEmoji(emojiComponent(guild, 'functs_sparkles') || '✨')
     );
   }
   return [row(...buttons)];
 }
 
 export function giveawayWinnersPayload(guild, giveaway, winners) {
-  const gift = renderEmoji(guild, 'waffle_gift') || '🎁';
-  const sparkles = renderEmoji(guild, 'waffle_sparkles') || '✨';
+  const gift = renderEmoji(guild, 'functs_gift') || '🎁';
+  const sparkles = renderEmoji(guild, 'functs_sparkles') || '✨';
   const claim = new ButtonBuilder()
     .setCustomId(`gw:claim:${giveaway.id}`)
     .setLabel('Claim Prize')
     .setStyle(ButtonStyle.Success)
-    .setEmoji(emojiComponent(guild, 'waffle_gift') || '🎁');
+    .setEmoji(emojiComponent(guild, 'functs_gift') || '🎁');
   return {
     content: `${sparkles} Congratulations ${winners.map((id) => `<@${id}>`).join(', ')}! You won **${truncate(giveaway.prize, 200)}**.\nPress ${gift} **Claim Prize** below to open your claim ticket — only the winner can use it.`,
     components: [row(claim)],
@@ -343,23 +343,23 @@ export function giveawayWinnersPayload(guild, giveaway, winners) {
   };
 }
 
-export function wafflepotPanelPayload(guild, settings, kicks) {
+export function functspotPanelPayload(guild, settings, kicks) {
   const embed = new EmbedBuilder()
-    .setColor(0xf5a623)
+    .setColor(0xc4c8ce)
     .setTitle('DO NOT SEND MESSAGES IN THIS CHANNEL')
     .setDescription(
       'This channel is used to catch spam bots. Any messages sent here will result in a **softban**.'
     )
-    .setThumbnail('attachment://waffle.png');
+    .setThumbnail('attachment://functs.png');
   const counter = new ButtonBuilder()
-    .setCustomId('wafflepot:count')
+    .setCustomId('functspot:count')
     .setLabel(`Kicks: ${kicks}`)
     .setStyle(ButtonStyle.Secondary)
-    .setEmoji(emojiComponent(guild, 'waffle_logo') || '🧇')
+    .setEmoji(emojiComponent(guild, 'functs_logo') || 'ƒ')
     .setDisabled(true);
   return {
     embeds: [embed],
     components: [row(counter)],
-    files: [{ attachment: path.join(env.emojiDir, 'waffle_logo.png'), name: 'waffle.png' }]
+    files: [{ attachment: path.join(env.emojiDir, 'functs_logo.png'), name: 'functs.png' }]
   };
 }

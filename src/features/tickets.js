@@ -134,13 +134,13 @@ export async function handleModal(interaction) {
       new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Go to ticket').setURL(channel.url)
     );
     await interaction.editReply({
-      content: `${renderEmoji(interaction.guild, 'waffle_ticket')} Ticket created: <#${channel.id}>\n-# Only you can see this.`,
+      content: `${renderEmoji(interaction.guild, 'functs_ticket')} Ticket created: <#${channel.id}>\n-# Only you can see this.`,
       components: [row]
     });
   } catch (error) {
     console.error('[tickets] create failed:', error);
     await interaction.editReply({
-      content: `Could not create the ticket: ${error.message}\nMake sure Waffle Bot has **Manage Channels** and **Manage Roles**.`
+      content: `Could not create the ticket: ${error.message}\nMake sure Functs Bot has **Manage Channels** and **Manage Roles**.`
     });
   }
 }
@@ -153,11 +153,11 @@ async function resolveCategory(guild, settings, type) {
   }
   const existing = guild.channels.cache.find(
     (channel) =>
-      channel.type === ChannelType.GuildCategory && ['Waffle Tickets', '🎫︱Tickets'].includes(channel.name)
+      channel.type === ChannelType.GuildCategory && ['Functs Tickets', '🎫︱Tickets'].includes(channel.name)
   );
   if (existing) return existing;
   return guild.channels
-    .create({ name: 'Waffle Tickets', type: ChannelType.GuildCategory, reason: 'Waffle Bot tickets' })
+    .create({ name: 'Functs Tickets', type: ChannelType.GuildCategory, reason: 'Functs Bot tickets' })
     .catch(() => null);
 }
 
@@ -253,7 +253,7 @@ async function buildTranscript(channel) {
     const content = (message.content || '').replace(/\n/g, ' ');
     return `[${new Date(message.createdTimestamp).toISOString()}] ${message.author.tag}: ${content}${attachments}${embeds}`;
   });
-  return `Waffle Bot transcript • #${channel.name} • ${new Date().toISOString()}\n\n${lines.join('\n')}`.slice(0, 7_000_000);
+  return `Functs Bot transcript • #${channel.name} • ${new Date().toISOString()}\n\n${lines.join('\n')}`.slice(0, 7_000_000);
 }
 
 async function archiveAndDelete(interaction, ticket) {
@@ -266,14 +266,14 @@ async function archiveAndDelete(interaction, ticket) {
       const logChannel = await interaction.guild.channels.fetch(logId).catch(() => null);
       if (logChannel?.isTextBased()) {
         const embed = new EmbedBuilder()
-          .setColor(0xf5a623)
-          .setTitle(`${renderEmoji(interaction.guild, 'waffle_ticket')} Ticket closed`)
+          .setColor(0xc4c8ce)
+          .setTitle(`${renderEmoji(interaction.guild, 'functs_ticket')} Ticket closed`)
           .addFields(
             { name: 'Ticket', value: `#${channel.name}`, inline: true },
             { name: 'Opened by', value: `<@${ticket.user_id}>`, inline: true },
             { name: 'Type', value: truncate(ticket.type_name, 100), inline: true }
           )
-          .setFooter({ text: `Waffle Bot • Ticket #${ticket.id}` })
+          .setFooter({ text: `Functs Bot • Ticket #${ticket.id}` })
           .setTimestamp();
         await logChannel.send({
           embeds: [embed],
@@ -309,7 +309,7 @@ export async function handleButton(interaction) {
       .setName(ticketChannelName('claimed', ticket.id), `Claimed by ${interaction.user.tag}`)
       .catch(() => null);
     await interaction.channel.send({
-      content: `${renderEmoji(interaction.guild, 'waffle_check')} <@${interaction.user.id}> claimed this ticket.`
+      content: `${renderEmoji(interaction.guild, 'functs_check')} <@${interaction.user.id}> claimed this ticket.`
     });
     return interaction.reply({ content: 'Ticket claimed.', flags: MessageFlags.Ephemeral });
   }

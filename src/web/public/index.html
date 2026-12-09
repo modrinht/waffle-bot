@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Waffle Bot — Tickets, giveaways and everything else</title>
-  <meta name="description" content="Waffle Bot is a free Discord bot with tickets, giveaways, welcome messages, vouches, suggestions, sticky notes, honeypot, notification roles and webhook messages — all configured from a web dashboard." />
+  <title>Functs Bot — every function, one bot</title>
+  <meta name="description" content="Functs Bot is a free Discord bot with tickets, giveaways, welcome messages, vouches, suggestions, sticky notes, honeypot, notification roles and webhook messages — all configured from a web dashboard." />
   <link rel="icon" href="/assets/avatar.png" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/refresh.css" />
@@ -13,9 +13,9 @@
   <div class="landing">
     <header class="landing-nav">
       <a class="brand" href="/">
-        <img src="/assets/avatar.png" alt="Waffle Bot" />
-        <span>Waffle Bot</span>
-        <em class="brand-tag">grid fresh</em>
+        <img src="/assets/logo.png" alt="Functs Bot" />
+        <span>Functs</span>
+        <em class="brand-tag">one bot</em>
       </a>
       <nav class="nav-links">
         <a href="#features">Features</a>
@@ -24,19 +24,8 @@
       </nav>
       <div class="nav-spacer"></div>
       <a class="btn btn-ghost btn-small" id="demo-link" href="/demo" style="display:none">Try the demo</a>
-      <a class="btn btn-primary" id="login-link" href="/auth/login"><span class="btn-gloss"></span>Login with Discord</a>
+      <a class="btn btn-primary" id="login-link" href="/auth/login">Login with Discord</a>
     </header>
-
-    <div class="waffle-marquee" aria-hidden="true">
-      <div class="marquee-track">
-        <span class="marquee-seq">
-          <span>TICKETS</span><i>✦</i><span>GIVEAWAYS</span><i>✦</i><span>VOUCHES</span><i>✦</i><span>STICKY NOTES</span><i>✦</i><span>WELCOME</span><i>✦</i><span>LIVE PREVIEWS</span><i>✦</i><span>NO COMMAND MEMORIZING</span><i>✦</i>
-        </span>
-        <span class="marquee-seq">
-          <span>TICKETS</span><i>✦</i><span>GIVEAWAYS</span><i>✦</i><span>VOUCHES</span><i>✦</i><span>STICKY NOTES</span><i>✦</i><span>WELCOME</span><i>✦</i><span>LIVE PREVIEWS</span><i>✦</i><span>NO COMMAND MEMORIZING</span><i>✦</i>
-        </span>
-      </div>
-    </div>
 
     <div class="notice" id="config-warning"></div>
 
@@ -44,27 +33,24 @@
       <section class="hero">
         <div class="hero-copy" data-reveal>
           <span class="hero-kicker"><span class="dot"></span> Free · Web dashboard · 24/7 ready</span>
-          <h1>Your server,<br />wrapped in <span class="accent">waffle.</span></h1>
+          <h1>Every function.<br />One <span class="accent">bot</span>.</h1>
           <p class="lead">
             Tickets, giveaways, welcome messages, vouches, suggestions, sticky notes, honeypot,
             notification roles and webhook messages — configured from one clean dashboard.
             No command memorizing.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" id="login-hero" href="/auth/login"><span class="btn-gloss"></span>Login with Discord</a>
+            <a class="btn btn-primary" id="login-hero" href="/auth/login">Login with Discord</a>
             <a class="btn btn-ghost" href="#features">See everything it does</a>
           </div>
           <div class="hero-note">
-            <span>🧇 Custom waffle emojis included</span>
-            <span>⚡ Panels posted with one click</span>
-            <span>🔒 Only servers you manage</span>
+            <span><b>ƒ</b> 30 custom emojis included</span>
+            <span><b>→</b> Panels posted with one click</span>
+            <span><b>•</b> Only servers you manage</span>
           </div>
         </div>
 
         <div class="hero-visual" data-reveal>
-          <div class="steam" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div class="glow"></div>
-          <div class="hero-stamp" aria-hidden="true"><span>HAND<br />FLIPPED</span><small>24/7</small></div>
           <div class="discord-window">
             <div class="window-bar">
               <i></i><i></i><i></i>
@@ -75,41 +61,41 @@
                 <img class="dc-avatar" src="/assets/avatar.png" alt="" />
                 <div class="dc-content">
                   <div class="dc-meta">
-                    <span class="dc-name">Waffle Bot</span>
+                    <span class="dc-name">Functs Bot</span>
                     <span class="dc-app">APP</span>
                     <span class="dc-time">Today at 4:25 AM</span>
                   </div>
                   <div class="dc-text" style="margin-bottom:6px">
-                    <img class="dc-emoji big" src="/assets/emojis/waffle_gift.png" alt="" />
+                    <img class="dc-emoji big" src="/assets/emojis/functs_gift.png" alt="" />
                   </div>
                   <div class="dc-embed">
                     <div class="dc-embed-title">
-                      <img class="dc-emoji big" src="/assets/emojis/waffle_gift.png" alt="" /> Giveaway
+                      <img class="dc-emoji big" src="/assets/emojis/functs_gift.png" alt="" /> Giveaway
                     </div>
                     <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/waffle_star.png" alt="" />
+                      <img class="dc-emoji" src="/assets/emojis/functs_star.png" alt="" />
                       <span><strong>Prize:</strong> 1x DonutAC client</span>
                     </div>
                     <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/waffle_users.png" alt="" />
+                      <img class="dc-emoji" src="/assets/emojis/functs_users.png" alt="" />
                       <span><strong>Winners:</strong> 1</span>
                     </div>
                     <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/waffle_pin.png" alt="" />
+                      <img class="dc-emoji" src="/assets/emojis/functs_pin.png" alt="" />
                       <span><strong>Entries:</strong> 121</span>
                     </div>
                     <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/waffle_clock.png" alt="" />
+                      <img class="dc-emoji" src="/assets/emojis/functs_clock.png" alt="" />
                       <span><strong>Ends:</strong> in 4 days (December 7, 2026 4:25 AM)</span>
                     </div>
                     <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/waffle_bell.png" alt="" />
+                      <img class="dc-emoji" src="/assets/emojis/functs_bell.png" alt="" />
                       <span>Click <strong>Enter</strong> to join</span>
                     </div>
                   </div>
                   <div class="dc-buttons">
                     <span class="dc-btn green">
-                      <img class="dc-emoji" src="/assets/emojis/waffle_heart.png" alt="" /> Enter
+                      <img class="dc-emoji" src="/assets/emojis/functs_heart.png" alt="" /> Enter
                     </span>
                   </div>
                 </div>
@@ -119,7 +105,7 @@
 
           <div class="hero-mini">
             <div class="mini-head">
-              <img src="/assets/emojis/waffle_ticket.png" alt="" /> Tickets
+              <img src="/assets/emojis/functs_ticket.png" alt="" /> Tickets
             </div>
             <p>Need help? Choose a type and fill in the form.<br /><br />A staff member will help as soon as they can.</p>
             <div class="mini-select"><span>Choose a ticket type</span><span>⌄</span></div>
@@ -129,21 +115,21 @@
 
       <section class="feature-strip" aria-label="Highlights">
         <div class="feature-card">
-          <img src="/assets/emojis/waffle_ticket.png" alt="" />
+          <img src="/assets/emojis/functs_ticket.png" alt="" />
           <div>
             <h4>Ticket system</h4>
             <p>Dropdown panel, private channels, claims and transcripts.</p>
           </div>
         </div>
         <div class="feature-card">
-          <img src="/assets/emojis/waffle_gift.png" alt="" />
+          <img src="/assets/emojis/functs_gift.png" alt="" />
           <div>
             <h4>Click-to-enter giveaways</h4>
             <p>Live entry counts, timestamps and automatic winners.</p>
           </div>
         </div>
         <div class="feature-card">
-          <img src="/assets/emojis/waffle_sparkles.png" alt="" />
+          <img src="/assets/emojis/functs_chart.png" alt="" />
           <div>
             <h4>Everything from the web</h4>
             <p>No config commands. Edit panels and see them live.</p>
@@ -158,47 +144,47 @@
         </div>
         <div class="feature-grid">
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_ticket.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_ticket.png" alt="" /></div>
             <h3>Tickets</h3>
             <p>Automatic dropdown panel, up to 25 ticket types, 1–30 questions per type, private channels, claim and close with transcripts.</p>
           </article>
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_gift.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_gift.png" alt="" /></div>
             <h3>Giveaways</h3>
             <p>Run <code>/giveaway</code>, fill the form and a panel appears with prize, winners, live entries, exact end time and an Enter button.</p>
           </article>
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_users.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_users.png" alt="" /></div>
             <h3>Welcome</h3>
             <p>Custom welcome message or embed with {user}, {server} and {count} placeholders. Test it straight from the dashboard.</p>
           </article>
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_heart.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_heart.png" alt="" /></div>
             <h3>Vouches</h3>
             <p>A panel with a vouch form, star ratings and a clean embed for every vouch. Choose the colours and wording.</p>
           </article>
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_sparkles.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_sparkles.png" alt="" /></div>
             <h3>Suggestions</h3>
             <p>Button panel, suggestion embeds, up/down votes, discussion threads and staff approve/deny buttons.</p>
           </article>
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_pin.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_pin.png" alt="" /></div>
             <h3>Sticky notes</h3>
             <p>Keep rules or important info at the bottom of a channel. The bot reposts it whenever someone talks.</p>
           </article>
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_shield.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_shield.png" alt="" /></div>
             <h3>Honeypot</h3>
             <p>A trap channel that instantly deletes messages and times out, kicks or bans whoever posts in it — with a log.</p>
           </article>
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_bell.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_bell.png" alt="" /></div>
             <h3>Notifier</h3>
             <p>Opt-in notification roles with one button per role, so members only get pinged for what they care about.</p>
           </article>
           <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/waffle_megaphone.png" alt="" /></div>
+            <div class="feature-icon"><img src="/assets/emojis/functs_megaphone.png" alt="" /></div>
             <h3>Messages &amp; webhooks</h3>
             <p>Send announcements from the dashboard as the bot or as a custom webhook name and avatar, with embeds.</p>
           </article>
@@ -228,7 +214,7 @@
 
       <section class="cta-band">
         <div>
-          <h2>Ready to wrap your server in waffle?</h2>
+          <h2>Ready to put every function to work?</h2>
           <p>Free, open source and yours to host. The dashboard, emojis and panels are already built.</p>
         </div>
         <div class="hero-actions">
@@ -239,7 +225,7 @@
     </main>
 
     <footer class="landing-footer">
-      <span>Waffle Bot — tickets, giveaways and more.</span>
+      <span>Functs Bot — tickets, giveaways and more.</span>
       <span>Not affiliated with Discord. Use only on servers you manage.</span>
     </footer>
   </div>

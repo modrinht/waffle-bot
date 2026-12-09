@@ -10,7 +10,7 @@ const settingsCache = new Map();
 export function initDb() {
   if (db) return db;
   fs.mkdirSync(env.dataDir, { recursive: true });
-  const file = path.join(env.dataDir, 'waffle.db');
+  const file = path.join(env.dataDir, 'functs.db');
   db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
@@ -70,7 +70,7 @@ export function initDb() {
       claimed INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (giveaway_id, user_id)
     );
-    CREATE TABLE IF NOT EXISTS wafflepot_kicks (
+    CREATE TABLE IF NOT EXISTS functspot_kicks (
       guild_id TEXT PRIMARY KEY,
       kicks INTEGER NOT NULL DEFAULT 0
     );
@@ -402,19 +402,19 @@ export function claimGiveawayPrize(giveawayId, userId) {
   return 'ok';
 }
 
-/* ---------------- Wafflepot ---------------- */
+/* ---------------- Functspot ---------------- */
 
-export function wafflepotKicks(guildId) {
-  return Number(getDb().prepare('SELECT kicks FROM wafflepot_kicks WHERE guild_id = ?').get(guildId)?.kicks || 0);
+export function functspotKicks(guildId) {
+  return Number(getDb().prepare('SELECT kicks FROM functspot_kicks WHERE guild_id = ?').get(guildId)?.kicks || 0);
 }
 
-export function addWafflepotKick(guildId) {
+export function addFunctspotKick(guildId) {
   getDb()
     .prepare(
-      'INSERT INTO wafflepot_kicks (guild_id, kicks) VALUES (?, 1) ON CONFLICT(guild_id) DO UPDATE SET kicks = kicks + 1'
+      'INSERT INTO functspot_kicks (guild_id, kicks) VALUES (?, 1) ON CONFLICT(guild_id) DO UPDATE SET kicks = kicks + 1'
     )
     .run(guildId);
-  return wafflepotKicks(guildId);
+  return functspotKicks(guildId);
 }
 
 /* ---------------- Tickets ---------------- */

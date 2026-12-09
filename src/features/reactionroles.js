@@ -74,7 +74,7 @@ function roleProblem(guild, role) {
 export function problemText(code) {
   switch (code) {
     case 'bot_missing_manage_roles':
-      return 'Waffle Bot needs the Manage Roles permission.';
+      return 'Functs Bot needs the Manage Roles permission.';
     case 'role_not_found':
       return 'That role was deleted.';
     case 'cannot_assign_everyone':
@@ -95,16 +95,16 @@ async function setRoleState(guild, member, roleId, siblingRoleIds, unique, want)
   const has = member.roles.cache.has(role.id);
   if (want === has) return { role, changed: false };
   if (want) {
-    await member.roles.add(role, 'Waffle reaction roles');
+    await member.roles.add(role, 'Functs reaction roles');
     if (unique) {
       for (const siblingId of siblingRoleIds) {
         if (siblingId === role.id || !member.roles.cache.has(siblingId)) continue;
         const sibling = guild.roles.cache.get(siblingId);
-        if (sibling) await member.roles.remove(sibling, 'Waffle reaction roles (one at a time)').catch(() => null);
+        if (sibling) await member.roles.remove(sibling, 'Functs reaction roles (one at a time)').catch(() => null);
       }
     }
   } else {
-    await member.roles.remove(role, 'Waffle reaction roles');
+    await member.roles.remove(role, 'Functs reaction roles');
   }
   return { role, changed: true };
 }
@@ -164,7 +164,7 @@ export async function createRolePanel(guild, { channel, title, description = '',
   );
 
   const embed = new EmbedBuilder()
-    .setColor(0xf5a623)
+    .setColor(0xc4c8ce)
     .setTitle(String(title || 'Choose your roles').slice(0, 250))
     .setFooter({
       text:

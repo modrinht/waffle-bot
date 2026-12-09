@@ -8,22 +8,36 @@ const $ = (id) => document.getElementById(id);
 const SUPPORT_FALLBACK = 'https://discord.gg/6zgHXYbKYh';
 
 const EMOJI_CHOICES = [
-  'waffle_logo',
-  'waffle_star',
-  'waffle_users',
-  'waffle_pin',
-  'waffle_clock',
-  'waffle_bell',
-  'waffle_ticket',
-  'waffle_gift',
-  'waffle_heart',
-  'waffle_megaphone',
-  'waffle_shield',
-  'waffle_check',
-  'waffle_cross',
-  'waffle_lifebuoy',
-  'waffle_image',
-  'waffle_sparkles'
+  'functs_logo',
+  'functs_star',
+  'functs_users',
+  'functs_pin',
+  'functs_clock',
+  'functs_bell',
+  'functs_ticket',
+  'functs_gift',
+  'functs_heart',
+  'functs_megaphone',
+  'functs_shield',
+  'functs_check',
+  'functs_cross',
+  'functs_lifebuoy',
+  'functs_image',
+  'functs_sparkles',
+  'functs_crown',
+  'functs_trophy',
+  'functs_flame',
+  'functs_bolt',
+  'functs_lock',
+  'functs_key',
+  'functs_eye',
+  'functs_chart',
+  'functs_coin',
+  'functs_calendar',
+  'functs_link',
+  'functs_pencil',
+  'functs_trash',
+  'functs_search'
 ];
 
 const FONTS = [
@@ -128,7 +142,7 @@ const state = {
   config: null,
   user: null,
   guilds: [],
-  guildId: localStorage.getItem('waffle.guild') || '',
+  guildId: localStorage.getItem('functs.guild') || '',
   data: null,
   settings: null,
   tab: 'overview',
@@ -149,7 +163,7 @@ function blankMessage() {
     embedEnabled: true,
     title: '',
     description: '',
-    color: '#F5A623',
+    color: '#C4C8CE',
     username: '',
     avatarUrl: ''
   };
@@ -166,11 +180,11 @@ function esc(value) {
 }
 
 function safeColor(value) {
-  return /^#[0-9a-fA-F]{6}$/.test(String(value || '')) ? value : '#F5A623';
+  return /^#[0-9a-fA-F]{6}$/.test(String(value || '')) ? value : '#C4C8CE';
 }
 
 function safeEmojiName(value) {
-  return /^waffle_[a-z0-9_]+$/.test(String(value || '')) ? value : null;
+  return /^functs_[a-z0-9_]+$/.test(String(value || '')) ? value : null;
 }
 
 function emojiMarkup(name, cls = '') {
@@ -182,7 +196,7 @@ function emojiMarkup(name, cls = '') {
 function emojiLabel(name) {
   const file = safeEmojiName(name);
   if (!file) return name || 'Custom';
-  const words = file.replace(/^waffle_/, '').replace(/_/g, ' ');
+  const words = file.replace(/^functs_/, '').replace(/_/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -301,7 +315,7 @@ function inviteUrl(guildId) {
   return `https://discord.com/oauth2/authorize?${params.toString()}`;
 }
 
-function inviteButton(guildId, label = 'Invite Waffle Bot') {
+function inviteButton(guildId, label = 'Invite Functs Bot') {
   const url = inviteUrl(guildId);
   if (!url) {
     return `<button type="button" class="btn btn-primary" disabled title="Add DISCORD_CLIENT_ID in .env first">${esc(label)}</button>`;
@@ -409,7 +423,7 @@ function colorField(path, label = 'Accent color', help = 'Used for the embed bor
     <label>${esc(label)}</label>
     <div class="color-row">
       <span class="swatch"><input type="color" value="${value}" data-path="${esc(path)}" aria-label="${esc(label)}"></span>
-      <input type="text" value="${esc(getPath(state.settings, path) || value)}" data-path="${esc(path)}" maxlength="7" placeholder="#F5A623">
+      <input type="text" value="${esc(getPath(state.settings, path) || value)}" data-path="${esc(path)}" maxlength="7" placeholder="#C4C8CE">
     </div>
     ${help ? `<span class="help">${esc(help)}</span>` : ''}
   </div>`;
@@ -421,7 +435,7 @@ function messageColorField() {
     <label>Embed color</label>
     <div class="color-row">
       <span class="swatch"><input type="color" value="${value}" data-message="color" aria-label="Embed color"></span>
-      <input type="text" value="${esc(state.message.color || value)}" data-message="color" maxlength="7" placeholder="#F5A623">
+      <input type="text" value="${esc(state.message.color || value)}" data-message="color" maxlength="7" placeholder="#C4C8CE">
     </div>
   </div>`;
 }
@@ -506,7 +520,7 @@ function previewCard(title, body, note = '', { discord = true } = {}) {
   </div>`;
 }
 
-function dcMessage(inner, { name = 'Waffle Bot', avatar = '/assets/avatar.png', app = true } = {}) {
+function dcMessage(inner, { name = 'Functs Bot', avatar = '/assets/avatar.png', app = true } = {}) {
   const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   return `<div class="dc-msg">
     <img class="dc-avatar" src="${esc(avatar)}" alt="">
@@ -546,21 +560,21 @@ function overviewView() {
   const checks = [
     {
       done: Boolean(guild.botPresent),
-      title: 'Waffle Bot is in the server',
+      title: 'Functs Bot is in the server',
       sub: guild.botPresent ? 'Connected and listening for members.' : 'Invite it with the button above.',
       tab: 'setup',
       cta: guild.botPresent ? 'View' : 'Fix'
     },
     {
       done: Boolean(setup.adminRole),
-      title: 'Waffle Bot admin role',
+      title: 'Functs Bot admin role',
       sub: setup.adminRole ? 'The role exists with every permission.' : 'Run the one-click repair in Setup.',
       tab: 'setup',
       cta: setup.adminRole ? 'View' : 'Fix'
     },
     {
       done: emojiDone,
-      title: 'Orange waffle emojis',
+      title: 'Functs emojis',
       sub: `${setup.emojiCount || 0} of ${EMOJI_CHOICES.length} uploaded to this server.`,
       tab: 'setup',
       cta: emojiDone ? 'View' : 'Fix'
@@ -595,15 +609,15 @@ function overviewView() {
 
   return `${head(
     `Welcome back, ${userName()}`,
-    'Everything Waffle Bot does is configured right here.',
+    'Everything Functs Bot does is configured right here.',
     `${guild.botPresent ? '' : inviteButton(guild.id)}<button type="button" class="btn btn-ghost" data-action="tab" data-tab="setup">Setup</button>`
   )}
   ${demoBanner()}
   <div class="hero-card">
-    <img src="/assets/avatar.png" alt="Waffle Bot">
+    <img src="/assets/avatar.png" alt="Functs Bot">
     <div style="flex:1;min-width:0">
-      <h3>${guild.botPresent ? `Waffle Bot is live in ${esc(guild.name || 'your server')}` : 'Let’s finish setting up Waffle Bot'}</h3>
-      <p>${guild.botPresent ? 'Tickets, giveaways, welcomes, vouches and moderation are ready. Change any detail here and save — no commands needed.' : 'Invite the bot, then use the repair button to create its admin role, upload the orange emojis and register every command automatically.'}</p>
+      <h3>${guild.botPresent ? `Functs Bot is live in ${esc(guild.name || 'your server')}` : 'Let’s finish setting up Functs Bot'}</h3>
+      <p>${guild.botPresent ? 'Tickets, giveaways, welcomes, vouches and moderation are ready. Change any detail here and save — no commands needed.' : 'Invite the bot, then use the repair button to create its admin role, upload the Functs emojis and register every command automatically.'}</p>
     </div>
     <div class="tab-actions">
       <button type="button" class="btn btn-ghost" data-action="tab" data-tab="tickets">Edit tickets</button>
@@ -683,9 +697,9 @@ function setupView() {
   <div class="card">
     <div class="card-head"><h3>Bot status</h3><span class="hint">${guild.botPresent ? 'Connected' : 'Not in this server'}</span></div>
     <div class="status-grid">
-      ${statusItem(Boolean(guild.botPresent), 'Bot connected', guild.botPresent ? 'Waffle Bot is online.' : 'Invite it to this server.')}
-      ${statusItem(Boolean(setup.adminRole), 'Waffle Bot role', setup.adminRole ? 'Administrator role is ready.' : 'Created on join or with Repair.')}
-      ${statusItem(emojiCount >= EMOJI_CHOICES.length, 'Orange emojis', `${emojiCount} of ${EMOJI_CHOICES.length} uploaded.`)}
+      ${statusItem(Boolean(guild.botPresent), 'Bot connected', guild.botPresent ? 'Functs Bot is online.' : 'Invite it to this server.')}
+      ${statusItem(Boolean(setup.adminRole), 'Functs Bot role', setup.adminRole ? 'Administrator role is ready.' : 'Created on join or with Repair.')}
+      ${statusItem(emojiCount >= EMOJI_CHOICES.length, 'Functs emojis', `${emojiCount} of ${EMOJI_CHOICES.length} uploaded.`)}
       ${statusItem(Boolean(setup.commands), 'Slash commands', setup.commands ? '/giveaway and panels are ready.' : 'Register with Repair setup.')}
     </div>
     <div class="foot-actions" style="margin-top:14px">
@@ -700,13 +714,13 @@ function setupView() {
       <div class="field"><label>Staff role</label>${roleSelect('staffRoleId', state.settings.staffRoleId, 'No default role')}</div>
       <div class="field"><label>Log channel</label>${channelSelect('logChannelId', state.settings.logChannelId, { noneLabel: 'No log channel' })}</div>
     </div>
-    <span class="help">Ticket transcripts, closed tickets and Wafflepot alerts are sent to the log channel.</span>
+    <span class="help">Ticket transcripts, closed tickets and Functspot alerts are sent to the log channel.</span>
     <div class="foot-actions" style="margin-top:12px">${saveButton('general')}</div>
   </div>
 
   <div class="card">
-    <div class="card-head"><h3>24/7 hosting</h3><span class="badge badge-orange">Free</span></div>
-    <p class="card-sub" style="margin-top:0">Waffle Bot has to run on a computer that stays online. Your own PC can stay off once it is on a free host. Oracle Cloud Always Free and similar free VPS plans work — the <code>README.md</code> in the bot folder has a step-by-step guide that takes about 10 minutes.</p>
+    <div class="card-head"><h3>24/7 hosting</h3><span class="badge badge-accent">Free</span></div>
+    <p class="card-sub" style="margin-top:0">Functs Bot has to run on a computer that stays online. Your own PC can stay off once it is on a free host. Oracle Cloud Always Free and similar free VPS plans work — the <code>README.md</code> in the bot folder has a step-by-step guide that takes about 10 minutes.</p>
     <div class="code-block">npm install
 npm start</div>
     <p class="card-sub" style="margin-top:12px">Keep the folder and the <code>data/</code> directory — that is where every setting and giveaway entry is stored.</p>
@@ -718,8 +732,8 @@ npm start</div>
 
   <div class="security-note">
     <strong>How login works.</strong> The dashboard uses Discord OAuth (username + the servers you can manage).
-    Waffle Bot never asks for your password and never signs into your Discord account.
-    The <strong>Waffle Bot</strong> role has Administrator so it can manage tickets and moderation — never give that role to a person.
+    Functs Bot never asks for your password and never signs into your Discord account.
+    The <strong>Functs Bot</strong> role has Administrator so it can manage tickets and moderation — never give that role to a person.
   </div>`;
 }
 
@@ -810,7 +824,7 @@ function ticketsView() {
                 <div class="field"><label>Name</label><input data-path="tickets.types.${index}.name" value="${esc(type.name || '')}" placeholder="General Support" maxlength="80"></div>
                 <div class="field"><label>Emoji</label>${emojiSelect(`tickets.types.${index}.emoji`, type.emoji)}</div>
               </div>
-              <div class="field"><label>Short description</label><input data-path="tickets.types.${index}.description" value="${esc(type.description || '')}" placeholder="Get help from the Waffle team." maxlength="200"></div>
+              <div class="field"><label>Short description</label><input data-path="tickets.types.${index}.description" value="${esc(type.description || '')}" placeholder="Get help from the Functs team." maxlength="200"></div>
               <div class="grid-2">
                 <div class="field"><label>Category</label><select data-path="tickets.types.${index}.categoryId">${categoryOptions(type.categoryId, 'Use default')}</select></div>
                 <div class="field"><label>Staff role</label>${roleSelect(`tickets.types.${index}.staffRoleId`, type.staffRoleId, 'Use default')}</div>
@@ -870,7 +884,7 @@ function welcomeView() {
           ${checkRow('Show an embed', 'Colored card instead of plain text.', 'welcome.embed')}
           ${checkRow('Show the avatar', 'Adds their profile picture to the embed.', 'welcome.showAvatar')}
         </div>
-        ${checkRow('Generate welcome card', 'Sends a waffle picture with the avatar, name and member number instead of the embed.', 'welcome.card')}
+        ${checkRow('Generate welcome card', 'Sends a functs picture with the avatar, name and member number instead of the embed.', 'welcome.card')}
         <div class="field" style="margin-top:10px"><label>Card font</label>${fontSelect('welcome.font', state.settings.welcome.font || 'segoe')}<span class="help">15 fonts included. The card is drawn as a PNG and posted in the welcome channel.</span></div>
         <div class="foot-actions">${saveButton('welcome')}</div>
       </div>
@@ -909,7 +923,7 @@ function giveawaysView() {
       </div>
 
       <div class="card">
-        <div class="card-head"><h3>Giveaway design</h3><span class="badge badge-orange">/giveaway</span></div>
+        <div class="card-head"><h3>Giveaway design</h3><span class="badge badge-accent">/giveaway</span></div>
         <div class="card-sub">Design and channel used by the command and by the form above.</div>
         <div class="grid-2">
           <div>${colorField('giveaways.color')}</div>
@@ -1030,7 +1044,7 @@ function stickyView() {
           <h3>Channels with a sticky</h3>
           <button type="button" class="btn btn-ghost btn-small" data-action="add-sticky" ${stickies.length >= 10 ? 'disabled' : ''}>+ Add sticky</button>
         </div>
-        <div class="card-sub">Whenever someone talks in the channel, Waffle Bot removes the old note and posts it again. Up to 10 channels.</div>
+        <div class="card-sub">Whenever someone talks in the channel, Functs Bot removes the old note and posts it again. Up to 10 channels.</div>
         ${cards || '<div class="empty">No sticky notes yet. Add one and pick a channel.</div>'}
         <div class="foot-actions">${saveButton('stickies')}</div>
       </div>
@@ -1041,19 +1055,19 @@ function stickyView() {
 
 function honeypotView() {
   return `${head(
-    'Wafflepot',
+    'Functspot',
     'A trap channel that instantly catches rule breakers.',
-    `<button type="button" class="btn btn-ghost" data-action="post-panel" data-kind="wafflepot">Post panel</button>${saveButton('honeypot')}`
+    `<button type="button" class="btn btn-ghost" data-action="post-panel" data-kind="functspot">Post panel</button>${saveButton('honeypot')}`
   )}
   ${demoBanner()}
   <div class="cols">
     <div>
       <div class="card">
-        <div class="card-head"><h3>Wafflepot channel</h3><span class="hint">Delete + punish</span></div>
-        <div class="card-sub">Leave the channel empty and Waffle Bot creates <strong>🧇︱wafflepot</strong> with a warning panel showing the kick counter.</div>
-        ${switchRow('Enable the Wafflepot', 'Any message in this channel is treated as a trap.', 'honeypot.enabled')}
+        <div class="card-head"><h3>Functspot channel</h3><span class="hint">Delete + punish</span></div>
+        <div class="card-sub">Leave the channel empty and Functs Bot creates <strong>🧇︱functspot</strong> with a warning panel showing the kick counter.</div>
+        ${switchRow('Enable the Functspot', 'Any message in this channel is treated as a trap.', 'honeypot.enabled')}
         <div class="grid-2" style="margin-top:12px">
-          <div class="field"><label>Wafflepot channel</label>${channelSelect('honeypot.channelId', state.settings.honeypot.channelId, { noneLabel: 'Auto-create 🧇︱wafflepot' })}</div>
+          <div class="field"><label>Functspot channel</label>${channelSelect('honeypot.channelId', state.settings.honeypot.channelId, { noneLabel: 'Auto-create 🧇︱functspot' })}</div>
           <div class="field"><label>Alert log channel</label>${channelSelect('honeypot.logChannelId', state.settings.honeypot.logChannelId, { noneLabel: 'Use server log channel' })}</div>
         </div>
         ${selectField('Action', 'honeypot.action', [
@@ -1065,7 +1079,7 @@ function honeypotView() {
         ${inputField('Timeout length (minutes)', 'honeypot.timeoutMinutes', { type: 'number', placeholder: '1440', help: '1440 = 24 hours. Used only with the Timeout action.' })}
         <div class="foot-actions">${saveButton('honeypot')}</div>
       </div>
-      <div class="security-note">The panel warns "DO NOT SEND MESSAGES IN THIS CHANNEL" and counts every kick. Waffle Bot stays quiet in the channel so trolls do not notice the trap.</div>
+      <div class="security-note">The panel warns "DO NOT SEND MESSAGES IN THIS CHANNEL" and counts every kick. Functs Bot stays quiet in the channel so trolls do not notice the trap.</div>
     </div>
     <aside class="preview" id="preview"></aside>
   </div>`;
@@ -1082,7 +1096,7 @@ function donutstatsView() {
     <div>
       <div class="card">
         <div class="card-head"><h3>DonutStats channel</h3><span class="hint">1 minute slowmode</span></div>
-        <div class="card-sub">Only <strong>/donutstats player:&lt;name&gt;</strong> works in this channel. Normal messages and images are deleted automatically. Leave the channel empty and Waffle Bot creates <strong>📊︱donutstats</strong> with the right permissions.</div>
+        <div class="card-sub">Only <strong>/donutstats player:&lt;name&gt;</strong> works in this channel. Normal messages and images are deleted automatically. Leave the channel empty and Functs Bot creates <strong>📊︱donutstats</strong> with the right permissions.</div>
         ${switchRow('Enable DonutStats', 'Members can search stats in the channel.', 'donutstats.enabled')}
         <div class="field" style="margin-top:12px"><label>DonutStats channel</label>${channelSelect('donutstats.channelId', state.settings.donutstats.channelId, { noneLabel: 'Auto-create 📊︱donutstats' })}</div>
         <div class="foot-actions">${saveButton('donutstats')}</div>
@@ -1116,7 +1130,7 @@ function prefixView() {
     { key: 'promo', usage: 'promo @user [reason]', desc: 'Promotes a staff or builder member one rank.' },
     { key: 'ai', usage: 'ai <message>', desc: 'Asks the staff assistant to act on the server.' },
     { key: 'prefix', usage: 'prefix', desc: 'Replies with the current prefix.' },
-    { key: 'waffle', usage: 'waffle', desc: 'Dashboard and support links.' },
+    { key: 'functs', usage: 'functs', desc: 'Dashboard and support links.' },
     { key: 'help', usage: 'help', desc: 'Lists every command that is turned on.' }
   ];
 
@@ -1140,7 +1154,7 @@ function prefixView() {
   <div class="cols">
     <div>
       <div class="card">
-        <div class="card-head"><h3>Prefix</h3><span class="badge badge-orange">${esc(px)}help</span></div>
+        <div class="card-head"><h3>Prefix</h3><span class="badge badge-accent">${esc(px)}help</span></div>
         <div class="card-sub">Every message that starts with the prefix is read by the bot. Slash commands keep working at the same time.</div>
         ${switchRow('Enable prefix commands', 'Turn every command below on or off together.', 'prefix.enabled')}
         <div class="grid-2" style="margin-top:12px">
@@ -1445,7 +1459,7 @@ const LEVEL_TIERS_UI = [
   ['☄️', 400, 'Cosmic'],
   ['🌠', 500, 'Starborn'],
   ['🔱', 750, 'Ascended'],
-  ['🧇', 1000, 'Waffle God']
+  ['🧇', 1000, 'Functs God']
 ];
 
 function leaderRows(rows, score, emptyText) {
@@ -1494,7 +1508,7 @@ function levelsView() {
       <div class="card">
         <div class="card-head"><h3>Level roles</h3><span class="hint">One role per level</span></div>
         <div class="tier-grid">${tiers}</div>
-        <span class="help">Every level gets its own role — <code>Level 1</code>, <code>Level 2</code>, <code>Level 3</code> and so on — colored to match the tier shown above. A role is created the first time someone reaches that level (Discord caps servers at 250 roles), and each member only keeps the role for their current level. Levels are backed up automatically to a private <code>waffle-level-backup</code> channel and restored after a restart, so XP no longer resets.</span>
+        <span class="help">Every level gets its own role — <code>Level 1</code>, <code>Level 2</code>, <code>Level 3</code> and so on — colored to match the tier shown above. A role is created the first time someone reaches that level (Discord caps servers at 250 roles), and each member only keeps the role for their current level. Levels are backed up automatically to a private <code>functs-level-backup</code> channel and restored after a restart, so XP no longer resets.</span>
       </div>
     </div>
     <div>
@@ -1636,7 +1650,7 @@ function assistantView() {
     <div>
       <div class="card">
         <div class="card-head"><h3>Discord channels</h3><span class="badge ${ready ? 'badge-green' : 'badge-red'}">${esc(providerBadge)}</span></div>
-        <div class="card-sub">In these channels every staff message goes to the assistant. Anywhere else, mention it, reply to it, or start a message with <b>Waffle</b>. Staff get every action; members can chat and look things up only.</div>
+        <div class="card-sub">In these channels every staff message goes to the assistant. Anywhere else, mention it, reply to it, or start a message with <b>Functs</b>. Staff get every action; members can chat and look things up only.</div>
         <div class="grid-3">
           ${[0, 1, 2].map((index) => `<div class="field"><label>Channel ${index + 1}</label>${channelSelect(`ai.channelIds.${index}`, a.channelIds?.[index] || '', { noneLabel: 'Not set' })}</div>`).join('')}
         </div>
@@ -1645,7 +1659,7 @@ function assistantView() {
       </div>
       <div class="card">
         <div class="card-head"><h3>Reaction roles</h3><span class="hint">${panels.length} panel${panels.length === 1 ? '' : 's'}</span></div>
-        <div class="card-sub">Ask the assistant to make one: “Waffle post a reaction-role panel with buttons for 🎮 Gamer and 🎨 Artist”. Members click to add or remove their role.</div>
+        <div class="card-sub">Ask the assistant to make one: “Functs post a reaction-role panel with buttons for 🎮 Gamer and 🎨 Artist”. Members click to add or remove their role.</div>
         ${panels.length ? `<div class="row-list">${panelRows}</div>` : '<div class="empty">No panels yet. Ask the assistant in Discord or in the web chat below.</div>'}
       </div>
       <div class="card">
@@ -1673,7 +1687,7 @@ function assistantView() {
         </ul>
         <span class="help">On Render: service → Environment → add both keys, then Manual Deploy. Locally: add them to <code>.env</code> and restart.</span>
       </div>
-      <div class="security-note">The assistant can create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge up to 100 messages, create invites, post reaction-role panels with buttons or emoji, add reactions and run polls. It refuses the server owner, Waffle Bot itself and members ranked at or above the bot (or above you).</div>
+      <div class="security-note">The assistant can create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge up to 100 messages, create invites, post reaction-role panels with buttons or emoji, add reactions and run polls. It refuses the server owner, Functs Bot itself and members ranked at or above the bot (or above you).</div>
     </aside>
   </div>`;
 }
@@ -1788,12 +1802,12 @@ async function sendAssistant() {
       role: 'bot',
       text: `${result.reply}${actionsList(result.actions)}${backupUsed ? `\n\n_${result.provider} answered while the main AI was busy._` : ''}`
     });
-    window.WaffleSound?.play('success');
+    window.FunctsSound?.play('success');
   } catch (error) {
     state.assistantImages = images;
     state.aiDraft = prompt;
     state.assistant.push({ role: 'bot', text: `⚠️ ${error.message}` });
-    window.WaffleSound?.play('error');
+    window.FunctsSound?.play('error');
   }
   renderContent();
   const chat = $('ai-chat');
@@ -1859,7 +1873,7 @@ function messagesView() {
   const message = state.message;
   return `${head(
     'Messages',
-    'Send announcements as Waffle Bot or with a custom webhook name and avatar.',
+    'Send announcements as Functs Bot or with a custom webhook name and avatar.',
     '<span class="badge badge-blue">Webhook</span>'
   )}
   ${demoBanner()}
@@ -1882,10 +1896,10 @@ function messagesView() {
           ${messageColorField()}
         ` : ''}
         <div class="grid-2">
-          <div class="field"><label>Webhook name</label><input type="text" data-message="username" value="${esc(message.username)}" maxlength="80" placeholder="Waffle Bot"></div>
+          <div class="field"><label>Webhook name</label><input type="text" data-message="username" value="${esc(message.username)}" maxlength="80" placeholder="Functs Bot"></div>
           <div class="field"><label>Webhook avatar URL</label><input type="text" data-message="avatarUrl" value="${esc(message.avatarUrl)}" maxlength="400" placeholder="https://..."></div>
         </div>
-        <span class="help" style="display:block;font-size:11.5px;color:var(--muted-2);line-height:1.45">Leave the name and avatar empty to send as Waffle Bot. A custom identity uses a Discord webhook and needs Manage Webhooks.</span>
+        <span class="help" style="display:block;font-size:11.5px;color:var(--muted-2);line-height:1.45">Leave the name and avatar empty to send as Functs Bot. A custom identity uses a Discord webhook and needs Manage Webhooks.</span>
         <div class="foot-actions" style="margin-top:12px">
           <button type="button" class="btn btn-primary" data-action="send-message">Send message</button>
         </div>
@@ -1982,7 +1996,7 @@ function welcomePreview() {
     return previewCard(
       'Welcome card',
       dcMessage(`<div class="dc-text">@${esc(name)}</div>${card}`),
-      `Generated PNG with the waffle background (${(FONTS.find(([id]) => id === config.font) || FONTS[0])[1]} font).`
+      `Generated PNG with the functs background (${(FONTS.find(([id]) => id === config.font) || FONTS[0])[1]} font).`
     );
   }
 
@@ -2020,15 +2034,15 @@ function giveawayPreview() {
   const endedBody = `${embedOpen(config.color)}
       <div class="dc-embed-title">${esc(sample.prize)}</div>
       <div class="dc-embed-desc"><strong>Giveaway ended</strong></div>
-    ${fieldLine('waffle_users', 'Winners', `<strong>@${esc(userName())}</strong>`)}
-    ${fieldLine('waffle_clock', 'Duration', `${esc(sample.duration)} 👀`)}
-    ${fieldLine('waffle_pin', 'Entries', `<strong>${Number(sample.entries)}</strong>`)}
+    ${fieldLine('functs_users', 'Winners', `<strong>@${esc(userName())}</strong>`)}
+    ${fieldLine('functs_clock', 'Duration', `${esc(sample.duration)} 👀`)}
+    ${fieldLine('functs_pin', 'Entries', `<strong>${Number(sample.entries)}</strong>`)}
     <div class="dc-footer">Ended 11 hours ago • ${Number(sample.entries)} entries<br>Hosted by ${esc(userName())}</div>
   </div>
   <div class="dc-buttons"><span class="dc-btn green">Enter</span></div>`;
 
   const winnersBody = `<div class="dc-text">✨ Congratulations @${esc(userName())} ! You won <strong>${esc(sample.prize)}</strong>.<br>Press 🎁 <strong>Claim Prize</strong> below to open your claim ticket — only the winner can use it.</div>
-    <div class="dc-buttons"><span class="dc-btn green">${emojiMarkup('waffle_gift')} Claim Prize</span></div>`;
+    <div class="dc-buttons"><span class="dc-btn green">${emojiMarkup('functs_gift')} Claim Prize</span></div>`;
 
   return `${previewCard('Giveaway ended', dcMessage(endedBody), 'Bold "Giveaway ended", the prize as the title, winners, duration and entries.')}
   ${spacer()}
@@ -2038,9 +2052,9 @@ function giveawayPreview() {
 function vouchesPreview() {
   const config = state.settings.vouches;
   const panelBody = `${embedOpen(config.color)}
-      <div class="dc-embed-title">${emojiMarkup('waffle_heart', 'big')} ${esc(config.title || 'Vouches')}</div>
+      <div class="dc-embed-title">${emojiMarkup('functs_heart', 'big')} ${esc(config.title || 'Vouches')}</div>
       <div class="dc-embed-desc">${md(config.description)}</div>
-      <div class="dc-buttons"><span class="dc-btn blurple">${emojiMarkup('waffle_heart')} ${esc(config.buttonLabel || 'Leave a vouch')}</span></div>
+      <div class="dc-buttons"><span class="dc-btn blurple">${emojiMarkup('functs_heart')} ${esc(config.buttonLabel || 'Leave a vouch')}</span></div>
     </div>`;
 
   const target = 'RealYoxR1P';
@@ -2074,15 +2088,15 @@ function vouchesPreview() {
 function suggestionsPreview() {
   const config = state.settings.suggestions;
   const panelBody = `${embedOpen(config.color)}
-      <div class="dc-embed-title">${emojiMarkup('waffle_sparkles', 'big')} ${esc(config.panelTitle || 'Suggestions')}</div>
+      <div class="dc-embed-title">${emojiMarkup('functs_sparkles', 'big')} ${esc(config.panelTitle || 'Suggestions')}</div>
       <div class="dc-embed-desc">${md(config.panelDescription)}</div>
-      <div class="dc-buttons"><span class="dc-btn blurple">${emojiMarkup('waffle_sparkles')} ${esc(config.buttonLabel || 'Submit a suggestion')}</span></div>
+      <div class="dc-buttons"><span class="dc-btn blurple">${emojiMarkup('functs_sparkles')} ${esc(config.buttonLabel || 'Submit a suggestion')}</span></div>
     </div>`;
 
   const sampleBody = `${embedOpen(config.color)}
       <div class="dc-embed-title">Suggestion #1</div>
       <div class="dc-embed-desc">Add a late-night giveaway every Friday.</div>
-      ${fieldLine('waffle_check', 'Status', 'Pending review')}
+      ${fieldLine('functs_check', 'Status', 'Pending review')}
       ${fieldLine(config.upEmoji, 'Votes', `${emojiMarkup(config.upEmoji)} 12 • ${emojiMarkup(config.downEmoji)} 2`)}
       <div class="dc-buttons">
         <span class="dc-btn green">${emojiMarkup(config.upEmoji)} Upvote (12)</span>
@@ -2105,7 +2119,7 @@ function notifierPreview() {
     : '<div class="dc-reply-note">Add at least one role to see the buttons.</div>';
 
   const body = `${embedOpen(config.color)}
-      <div class="dc-embed-title">${emojiMarkup('waffle_bell', 'big')} ${esc(config.title || 'Notification Roles')}</div>
+      <div class="dc-embed-title">${emojiMarkup('functs_bell', 'big')} ${esc(config.title || 'Notification Roles')}</div>
       <div class="dc-embed-desc">${md(config.description)}</div>
     </div>
     ${buttons}`;
@@ -2127,32 +2141,32 @@ function stickyPreview() {
     'Sticky note',
     `<div class="dc-channel-head"><span class="hash">#</span>${esc(channel)}</div>
     <div class="dc-sticky">${md(content)}</div>`,
-    'Waffle Bot keeps this note at the bottom of the channel with a "Stickied Message:" heading.'
+    'Functs Bot keeps this note at the bottom of the channel with a "Stickied Message:" heading.'
   );
 }
 
 function honeypotPreview() {
   const config = state.settings.honeypot;
-  const body = `<div class="dc-embed" style="border-left-color:#f5a623">
-      <img src="/assets/emojis/waffle_logo.png" alt="" style="width:58px;height:58px;float:right;margin-left:10px">
+  const body = `<div class="dc-embed" style="border-left-color:#c4c8ce">
+      <img src="/assets/emojis/functs_logo.png" alt="" style="width:58px;height:58px;float:right;margin-left:10px">
       <div class="dc-embed-title">DO NOT SEND MESSAGES IN THIS CHANNEL</div>
-      <div class="dc-embed-desc">This channel is a wafflepot. Any message you send here is deleted and you will be softbanned from the server. Staff use this channel. Turn back now.</div>
+      <div class="dc-embed-desc">This channel is a functspot. Any message you send here is deleted and you will be softbanned from the server. Staff use this channel. Turn back now.</div>
     </div>
     <div class="dc-buttons"><span class="dc-btn" style="opacity:0.7">Kicks: 3</span></div>`;
 
-  return previewCard('Wafflepot panel', dcMessage(body), `Posted in #${channelName(config.channelId) || 'wafflepot'} with a live kick counter.`);
+  return previewCard('Functspot panel', dcMessage(body), `Posted in #${channelName(config.channelId) || 'functspot'} with a live kick counter.`);
 }
 
 function donutStatsPreview() {
   const config = state.settings.donutstats;
-  const body = `${embedOpen('#F5A623')}
+  const body = `${embedOpen('#C4C8CE')}
       <img src="/assets/avatar.png" alt="" style="width:52px;height:52px;border-radius:6px;float:right;margin-left:10px">
       <div class="dc-embed-title">iSparkzMC</div>
       <div class="dc-embed-desc"><strong>iSparkzMC</strong> on DonutSMP</div>
-      ${fieldLine('waffle_star', 'Balance', '<strong>$119M</strong>')}
-      ${fieldLine('waffle_clock', 'Playtime', '<strong>1d 2h</strong>')}
-      ${fieldLine('waffle_check', 'Kills', '<strong>879</strong>')}
-      ${fieldLine('waffle_cross', 'Deaths', '<strong>138</strong>')}
+      ${fieldLine('functs_star', 'Balance', '<strong>$119M</strong>')}
+      ${fieldLine('functs_clock', 'Playtime', '<strong>1d 2h</strong>')}
+      ${fieldLine('functs_check', 'Kills', '<strong>879</strong>')}
+      ${fieldLine('functs_cross', 'Deaths', '<strong>138</strong>')}
       <div class="dc-footer">Powered by donutstats.ink • donutstats.ink/player</div>
     </div>`;
   return previewCard(
@@ -2165,7 +2179,7 @@ function donutStatsPreview() {
 function messagesPreview() {
   const message = state.message;
   const customIdentity = Boolean(message.username.trim() || message.avatarUrl.trim());
-  const name = message.username.trim() || 'Waffle Bot';
+  const name = message.username.trim() || 'Functs Bot';
   const avatar = /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//i.test(message.avatarUrl.trim())
     ? message.avatarUrl.trim()
     : '/assets/avatar.png';
@@ -2176,7 +2190,7 @@ function messagesPreview() {
     parts.push(`${embedOpen(message.color)}
       ${message.title.trim() ? `<div class="dc-embed-title">${esc(message.title)}</div>` : ''}
       ${message.description.trim() ? `<div class="dc-embed-desc">${md(message.description)}</div>` : ''}
-      <div class="dc-footer">Waffle Bot</div>
+      <div class="dc-footer">Functs Bot</div>
     </div>`);
   }
   if (!parts.length) parts.push('<div class="dc-text muted">Your message preview appears here.</div>');
@@ -2184,7 +2198,7 @@ function messagesPreview() {
   return previewCard(
     'Message preview',
     dcMessage(parts.join(''), { name, avatar, app: !customIdentity }),
-    customIdentity ? 'Custom identity uses a Discord webhook (needs Manage Webhooks).' : 'Sent as Waffle Bot.'
+    customIdentity ? 'Custom identity uses a Discord webhook (needs Manage Webhooks).' : 'Sent as Functs Bot.'
   );
 }
 
@@ -2204,7 +2218,7 @@ const TABS = {
   levels: { label: 'Levels', icon: 'sparkles', section: 'levels', view: levelsView },
   prefix: { label: 'Prefix commands', icon: 'send', section: 'prefix', view: prefixView, preview: prefixPreview },
   sticky: { label: 'Sticky note', icon: 'pin', section: 'stickies', view: stickyView, preview: stickyPreview },
-  honeypot: { label: 'Wafflepot', icon: 'shield', section: 'honeypot', view: honeypotView, preview: honeypotPreview },
+  honeypot: { label: 'Functspot', icon: 'shield', section: 'honeypot', view: honeypotView, preview: honeypotPreview },
   moderation: { label: 'Moderation', icon: 'shield', section: 'moderation', view: moderationView, preview: moderationPreview },
   logs: { label: 'Audit log', icon: 'list', view: logsView },
   staff: { label: 'Staff', icon: 'users', section: 'staff', view: staffView },
@@ -2242,7 +2256,7 @@ function renderSidebar() {
   }).join('');
 
   $('sidebar').innerHTML = `
-    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Waffle Bot</span></a>
+    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Functs Bot</span></a>
     <button type="button" class="server-switch" data-action="pick-guild">
       <span class="avatar">${guildAvatar(guild)}</span>
       <span class="name">${esc(guild?.name || 'Choose a server')}</span>
@@ -2253,7 +2267,7 @@ function renderSidebar() {
       <div class="user-chip">
         ${state.user?.avatar
           ? `<img src="${esc(state.user.avatar)}" alt="">`
-          : `<span class="fallback" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:#f5a623">${esc((state.user?.username || '?').slice(0, 1).toUpperCase())}</span>`}
+          : `<span class="fallback" style="display:flex;align-items:center;justify-content:center;font-weight:800;color:#c4c8ce">${esc((state.user?.username || '?').slice(0, 1).toUpperCase())}</span>`}
         <div class="meta">
           <strong>${esc(state.user?.global_name || state.user?.username || 'Member')}</strong>
           <span>${state.data?.demo ? 'Demo mode' : 'Manage servers'}</span>
@@ -2266,7 +2280,7 @@ function renderSidebar() {
 function renderTopbar() {
   const guild = currentGuild();
   if (!guild || state.picker) {
-    $('topbar').innerHTML = `<div class="guild"><h1>Choose a server</h1></div><div class="topbar-spacer"></div><span class="badge badge-orange">Waffle Bot</span>`;
+    $('topbar').innerHTML = `<div class="guild"><h1>Choose a server</h1></div><div class="topbar-spacer"></div><span class="badge badge-accent">Functs Bot</span>`;
     return;
   }
   const section = TABS[state.tab]?.section;
@@ -2333,11 +2347,11 @@ function renderPicker() {
           <div class="gicon">${guildAvatar(guild)}</div>
           <div style="min-width:0;flex:1">
             <h3>${esc(guild.name)}</h3>
-            <div class="small muted" style="margin-top:3px">${connected ? 'Waffle Bot is in this server' : 'Waffle Bot has not joined yet'}</div>
+            <div class="small muted" style="margin-top:3px">${connected ? 'Functs Bot is in this server' : 'Functs Bot has not joined yet'}</div>
           </div>
         </div>
         <div class="tab-actions">
-          <span class="badge ${guild.owner ? 'badge-orange' : 'badge-blue'}">${guild.owner ? 'Owner' : 'Manage'}</span>
+          <span class="badge ${guild.owner ? 'badge-accent' : 'badge-blue'}">${guild.owner ? 'Owner' : 'Manage'}</span>
           <span class="badge ${connected ? 'badge-green' : 'badge-red'}">${connected ? 'Bot connected' : 'No bot'}</span>
         </div>
         <div class="actions">
@@ -2353,16 +2367,16 @@ function renderPicker() {
     .join('');
 
   const addCard = `<div class="invite-card">
-    <div>Want Waffle Bot in another server?</div>
+    <div>Want Functs Bot in another server?</div>
     ${inviteUrl('') ? `<a class="btn btn-ghost" href="${esc(inviteUrl(''))}" target="_blank" rel="noreferrer">Add to a new server</a>` : '<span class="small">Add DISCORD_CLIENT_ID in .env first.</span>'}
   </div>`;
 
   $('content').innerHTML = `<div class="picker">
     <div class="picker-head">
-      <h2>${guilds.length ? 'Choose a server' : 'Add Waffle Bot to a server'}</h2>
+      <h2>${guilds.length ? 'Choose a server' : 'Add Functs Bot to a server'}</h2>
       <p>${guilds.length
         ? 'You only see servers where you have Manage Server. Pick one to open its dashboard.'
-        : 'You do not manage any servers yet. Invite Waffle Bot to a new server to get started.'}</p>
+        : 'You do not manage any servers yet. Invite Functs Bot to a new server to get started.'}</p>
       <div class="tab-actions" style="justify-content:center;margin-top:14px">
         <button type="button" class="btn btn-ghost btn-small" data-action="refresh-guilds">Refresh list</button>
         <a class="btn btn-ghost btn-small" href="${esc(state.config?.supportServer || SUPPORT_FALLBACK)}" target="_blank" rel="noreferrer">Support server</a>
@@ -2380,17 +2394,17 @@ function renderPicker() {
 function renderLogin(message) {
   const support = state.config?.supportServer || SUPPORT_FALLBACK;
   $('sidebar').innerHTML = `
-    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Waffle Bot</span></a>
+    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Functs Bot</span></a>
     <div style="padding:12px"><a class="btn btn-ghost btn-small" href="/">Back to website</a></div>`;
   $('topbar').innerHTML = '<div class="guild"><h1>Sign in</h1></div>';
   $('content').innerHTML = `<div class="picker">
     <div class="picker-head">
-      <h2>Sign in to Waffle Bot</h2>
+      <h2>Sign in to Functs Bot</h2>
       <p>${esc(message || 'Log in with Discord to choose a server and configure everything.')}</p>
     </div>
     <div class="card" style="max-width:440px;margin:0 auto;text-align:center">
       <img src="/assets/avatar.png" alt="" style="width:76px;height:76px;border-radius:50%;box-shadow:0 0 0 3px rgba(245,166,35,.3);margin-bottom:14px">
-      <p class="muted small" style="margin-bottom:16px">Waffle Bot only sees your username and the servers you can manage. It never asks for your password.</p>
+      <p class="muted small" style="margin-bottom:16px">Functs Bot only sees your username and the servers you can manage. It never asks for your password.</p>
       <a class="btn btn-primary" href="/auth/login">Sign in with Discord</a>
       <p class="small muted" style="margin-top:16px">Need help? <a class="mini-link" href="${esc(support)}" target="_blank" rel="noreferrer">Join the support server</a></p>
     </div>
@@ -2425,7 +2439,7 @@ async function api(path, options = {}) {
 async function openGuild(id) {
   state.guildId = id;
   state.picker = false;
-  localStorage.setItem('waffle.guild', id);
+  localStorage.setItem('functs.guild', id);
   state.loading = true;
   $('content').innerHTML = '<div class="empty">Loading server…</div>';
   try {
@@ -2452,7 +2466,7 @@ async function openGuild(id) {
     state.data = null;
     state.settings = null;
     state.picker = true;
-    localStorage.removeItem('waffle.guild');
+    localStorage.removeItem('functs.guild');
     render();
     toast(error.message, 'error');
   } finally {
@@ -2472,7 +2486,7 @@ async function refreshGuilds(force = false) {
       state.data = null;
       state.settings = null;
       state.picker = true;
-      localStorage.removeItem('waffle.guild');
+      localStorage.removeItem('functs.guild');
     }
   }
   render();
@@ -2523,7 +2537,7 @@ async function postPanel(kind) {
         ? 'vouches'
         : kind === 'suggestions'
           ? 'suggestions'
-          : kind === 'wafflepot'
+          : kind === 'functspot'
             ? 'honeypot'
             : kind === 'donutstats'
               ? 'donutstats'
@@ -2536,7 +2550,7 @@ async function postPanel(kind) {
     vouches: 'vouches.panelChannelId',
     suggestions: 'suggestions.panelChannelId',
     notifier: 'notifier.channelId',
-    wafflepot: 'honeypot.channelId',
+    functspot: 'honeypot.channelId',
     donutstats: 'donutstats.channelId',
     promotion: 'points.promoteChannelId'
   }[kind];
@@ -2661,7 +2675,7 @@ function addType() {
     id: '',
     name: 'New ticket type',
     description: '',
-    emoji: 'waffle_ticket',
+    emoji: 'functs_ticket',
     categoryId: state.settings.tickets.categoryId || '',
     staffRoleId: state.settings.tickets.staffRoleId || '',
     questions: [newQuestion()]
@@ -2722,7 +2736,7 @@ function addRole() {
     toast('Discord allows up to 5 buttons here.', 'error');
     return;
   }
-  notifier.roles.push({ roleId: '', label: '', emoji: 'waffle_bell' });
+  notifier.roles.push({ roleId: '', label: '', emoji: 'functs_bell' });
   render();
 }
 
@@ -3025,7 +3039,7 @@ function toast(message, type = 'success', url = '') {
     item.appendChild(link);
   }
   wrap.appendChild(item);
-  window.WaffleSound?.play(type === 'error' ? 'error' : 'success');
+  window.FunctsSound?.play(type === 'error' ? 'error' : 'success');
   window.setTimeout(() => item.remove(), 7000);
 }
 
@@ -3052,7 +3066,7 @@ async function boot() {
     state.user = session.user;
     state.guilds = session.guilds || [];
 
-    const stored = localStorage.getItem('waffle.guild');
+    const stored = localStorage.getItem('functs.guild');
     const storedGuild = stored && state.guilds.find((guild) => guild.id === stored);
     const target = storedGuild?.id || (config.demo && state.guilds[0] ? state.guilds[0].id : '');
 
@@ -3063,7 +3077,7 @@ async function boot() {
       render();
     }
   } catch (error) {
-    renderLogin('Could not reach the Waffle Bot server. Check that it is running and refresh.');
+    renderLogin('Could not reach the Functs Bot server. Check that it is running and refresh.');
   }
 }
 

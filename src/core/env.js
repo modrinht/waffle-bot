@@ -15,7 +15,7 @@ export const env = {
   token: (process.env.DISCORD_TOKEN || '').trim(),
   clientId: (process.env.DISCORD_CLIENT_ID || '').trim(),
   clientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim(),
-  sessionSecret: process.env.SESSION_SECRET || 'waffle-dev-secret-change-me',
+  sessionSecret: process.env.SESSION_SECRET || 'functs-dev-secret-change-me',
   cookieSecure: process.env.COOKIE_SECURE === '1',
   supportServer: process.env.SUPPORT_SERVER || 'https://discord.gg/6zgHXYbKYh',
   aiKey: (process.env.AI_API_KEY || process.env.OPENAI_API_KEY || '').trim(),
@@ -27,9 +27,9 @@ export const env = {
   groqVisionModel: (process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct').trim(),
   dataDir: path.resolve(root, process.env.DATA_DIR || 'data'),
   avatarPath: path.join(root, 'assets', 'avatar.png'),
-  bannerPath: path.join(root, 'assets', 'banner.gif'),
+  bannerPath: path.join(root, 'assets', 'banner.png'),
   emojiDir: path.join(root, 'assets', 'emojis'),
-  assetsVersion: 'waffle-1'
+  assetsVersion: 'functs-1'
 };
 
 env.oauthReady = Boolean(env.clientId && env.clientSecret);

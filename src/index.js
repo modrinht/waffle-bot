@@ -35,4 +35,4 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('unhandledRejection', (error) => console.error('[unhandled rejection]', error));
 
-console.log(`[app] Waffle Bot dashboard: ${env.publicUrl}`);
+console.log(`[app] Functs Bot dashboard: ${env.publicUrl}`);

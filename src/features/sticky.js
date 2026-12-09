@@ -84,7 +84,7 @@ export async function handleMessage(message) {
 
 export async function postSticky(client, guildId, channelId, content) {
   const guild = client.guilds.cache.get(guildId);
-  if (!guild) throw new Error('Waffle Bot is not in that server.');
+  if (!guild) throw new Error('Functs Bot is not in that server.');
   const channel = await guild.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased()) throw new Error('Sticky channel not found.');
   return repostSticky(channel, guildId, content, { cleanup: true });

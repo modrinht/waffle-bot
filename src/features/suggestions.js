@@ -80,7 +80,7 @@ export async function handleModal(interaction) {
   }
 
   return interaction.editReply({
-    content: `${renderEmoji(interaction.guild, 'waffle_sparkles')} Suggestion posted: ${message.url}`
+    content: `${renderEmoji(interaction.guild, 'functs_sparkles')} Suggestion posted: ${message.url}`
   });
 }
 

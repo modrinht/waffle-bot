@@ -143,7 +143,7 @@ p {
   text-transform: uppercase;
 }
 
-.badge-orange {
+.badge-accent {
   background: var(--orange-dim);
   color: var(--orange-2);
   border: 1px solid rgba(245, 166, 35, 0.25);
@@ -1887,7 +1887,7 @@ select {
   position: relative;
   border-radius: 6px;
   overflow: hidden;
-  background: #2a1a08 url('/assets/waffle-bg.png') center/cover no-repeat;
+  background: #2a1a08 url('/assets/functs-bg.png') center/cover no-repeat;
   min-height: 190px;
   display: flex;
   flex-direction: column;

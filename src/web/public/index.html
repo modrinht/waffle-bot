@@ -10,8 +10,12 @@
   <link rel="stylesheet" href="/css/refresh.css" />
 </head>
 <body>
+  <div class="scroll-progress" aria-hidden="true"><i id="scroll-bar"></i></div>
+  <div class="depth-glow glow-a" data-para="0.16" aria-hidden="true"></div>
+  <div class="depth-glow glow-b" data-para="-0.1" aria-hidden="true"></div>
+
   <div class="landing">
-    <header class="landing-nav">
+    <header class="landing-nav" id="landing-nav">
       <a class="brand" href="/">
         <img src="/assets/logo.png" alt="Functs Bot" />
         <span>Functs</span>
@@ -19,7 +23,9 @@
       </a>
       <nav class="nav-links">
         <a href="#systems">Systems</a>
-        <a id="support-link-nav" href="https://discord.gg/6zgHXYbKYh" target="_blank" rel="noreferrer">Support</a>
+        <a href="#how">How it works</a>
+        <a href="#why">Why</a>
+        <a href="#faq">FAQ</a>
       </nav>
       <div class="nav-spacer"></div>
       <a class="btn btn-ghost btn-small" id="demo-link" href="/demo" style="display:none">Try the demo</a>
@@ -46,41 +52,46 @@
         </div>
 
         <div class="hero-visual" data-reveal>
-          <div class="discord-window">
-            <div class="window-bar">
-              <i></i><i></i><i></i>
-              <span># announcements</span>
-            </div>
-            <div class="window-body">
-              <div class="dc-msg">
-                <img class="dc-avatar" src="/assets/avatar.png" alt="" />
-                <div class="dc-content">
-                  <div class="dc-meta">
-                    <span class="dc-name">Functs Bot</span>
-                    <span class="dc-app">APP</span>
-                    <span class="dc-time">Today at 4:25 AM</span>
-                  </div>
-                  <div class="dc-embed">
-                    <div class="dc-embed-title">
-                      <img class="dc-emoji big" src="/assets/emojis/functs_gift.png" alt="" /> Giveaway
+          <div class="hero-stage">
+            <span class="hero-chip chip-a" data-para="0.22"><img src="/assets/emojis/functs_ticket.png" alt="" />Tickets</span>
+            <span class="hero-chip chip-b" data-para="-0.16"><img src="/assets/emojis/functs_gift.png" alt="" />Giveaways</span>
+            <span class="hero-chip chip-c" data-para="0.12"><img src="/assets/emojis/functs_trophy.png" alt="" />Levels</span>
+            <div class="discord-window hero-window">
+              <div class="window-bar">
+                <i></i><i></i><i></i>
+                <span># announcements</span>
+              </div>
+              <div class="window-body">
+                <div class="dc-msg">
+                  <img class="dc-avatar" src="/assets/avatar.png" alt="" />
+                  <div class="dc-content">
+                    <div class="dc-meta">
+                      <span class="dc-name">Functs Bot</span>
+                      <span class="dc-app">APP</span>
+                      <span class="dc-time">Today at 4:25 AM</span>
                     </div>
-                    <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/functs_star.png" alt="" />
-                      <span><strong>Prize:</strong> 1x Nitro</span>
+                    <div class="dc-embed">
+                      <div class="dc-embed-title">
+                        <img class="dc-emoji big" src="/assets/emojis/functs_gift.png" alt="" /> Giveaway
+                      </div>
+                      <div class="dc-field">
+                        <img class="dc-emoji" src="/assets/emojis/functs_star.png" alt="" />
+                        <span><strong>Prize:</strong> 1x Nitro</span>
+                      </div>
+                      <div class="dc-field">
+                        <img class="dc-emoji" src="/assets/emojis/functs_users.png" alt="" />
+                        <span><strong>Entries:</strong> 121</span>
+                      </div>
+                      <div class="dc-field">
+                        <img class="dc-emoji" src="/assets/emojis/functs_clock.png" alt="" />
+                        <span><strong>Ends:</strong> in 4 days</span>
+                      </div>
                     </div>
-                    <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/functs_users.png" alt="" />
-                      <span><strong>Entries:</strong> 121</span>
+                    <div class="dc-buttons">
+                      <span class="dc-btn green">
+                        <img class="dc-emoji" src="/assets/emojis/functs_heart.png" alt="" /> Enter
+                      </span>
                     </div>
-                    <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/functs_clock.png" alt="" />
-                      <span><strong>Ends:</strong> in 4 days</span>
-                    </div>
-                  </div>
-                  <div class="dc-buttons">
-                    <span class="dc-btn green">
-                      <img class="dc-emoji" src="/assets/emojis/functs_heart.png" alt="" /> Enter
-                    </span>
                   </div>
                 </div>
               </div>
@@ -89,19 +100,50 @@
         </div>
       </section>
 
+      <section class="stat-band" data-reveal aria-label="Functs at a glance">
+        <div><b>10</b><span>systems in one bot</span></div>
+        <div><b>30</b><span>matching emojis</span></div>
+        <div><b>0</b><span>commands for members</span></div>
+        <div><b>24/7</b><span>hosted and free</span></div>
+      </section>
+
       <section class="section systems-section" id="systems">
         <div class="section-head">
           <h2>Pick a system.</h2>
-          <p>Click one to watch it work.</p>
+          <p>Click one to try it. The demo pauses and waits for you.</p>
         </div>
         <div class="sys-grid" id="sys-grid"></div>
       </section>
 
-      <section class="section how-section" id="how">
-        <div class="how-row">
-          <div class="how-step"><b>01</b><span>Login with Discord</span></div>
-          <div class="how-step"><b>02</b><span>Pick your server</span></div>
-          <div class="how-step"><b>03</b><span>Turn systems on</span></div>
+      <section class="setup-section" id="how">
+        <div class="setup-pin">
+          <div class="setup-head">
+            <span class="hero-kicker"><span class="dot"></span> Three steps, no config files</span>
+            <h2>Login to live<br />in two minutes.</h2>
+            <p>The whole setup is a login, a server pick, and a few switches. Channels and panels are created for you.</p>
+          </div>
+          <div class="setup-stage" id="setup-stage">
+            <article class="setup-card" style="--i: 0; --ry: 20deg">
+              <span class="setup-num">01</span>
+              <img src="/assets/emojis/functs_users.png" alt="" />
+              <h3>Login with Discord</h3>
+              <p>Name and server list only — no message access, no password ever reaches us.</p>
+            </article>
+            <article class="setup-card" style="--i: 1; --ry: 0deg">
+              <span class="setup-num">02</span>
+              <img src="/assets/emojis/functs_bolt.png" alt="" />
+              <h3>Pick your server</h3>
+              <p>Only servers where you have Manage Server show up, so you can't touch anything by accident.</p>
+            </article>
+            <article class="setup-card" style="--i: 2; --ry: -20deg">
+              <span class="setup-num">03</span>
+              <img src="/assets/emojis/functs_check.png" alt="" />
+              <h3>Turn systems on</h3>
+              <p>Flip a switch and the panel appears. Missing channels and roles are created in a Functs category.</p>
+            </article>
+          </div>
+          <div class="setup-progress" aria-hidden="true"><i id="setup-bar"></i></div>
+          <span class="setup-hint">Keep scrolling — the steps come to you</span>
         </div>
       </section>
 
@@ -111,36 +153,135 @@
           <p>What you get, in plain words.</p>
         </div>
         <div class="why-grid">
-          <div class="why-card">
+          <div class="why-card" data-tilt>
             <img src="/assets/emojis/functs_bolt.png" alt="" />
             <b>Ten systems, one bot</b>
             <span>Tickets, giveaways, welcome, sticky, levels, honeypot and more — you don't need ten bots fighting over the same channels.</span>
           </div>
-          <div class="why-card">
+          <div class="why-card" data-tilt>
             <img src="/assets/emojis/functs_clock.png" alt="" />
             <b>Ready in two minutes</b>
             <span>Login, pick a server, flip the switches. No config files, no commands to learn, no tutorial to watch.</span>
           </div>
-          <div class="why-card">
+          <div class="why-card" data-tilt>
             <img src="/assets/emojis/functs_pin.png" alt="" />
             <b>Your members just click</b>
             <span>Everything is a panel with buttons and menus. No commands for people to learn before they can use your server.</span>
           </div>
-          <div class="why-card">
+          <div class="why-card" data-tilt>
             <img src="/assets/emojis/functs_lock.png" alt="" />
             <b>Nothing gets lost</b>
             <span>Settings are backed up, levels are backed up, tickets save a transcript when they close. A restart changes nothing.</span>
           </div>
-          <div class="why-card">
+          <div class="why-card" data-tilt>
             <img src="/assets/emojis/functs_shield.png" alt="" />
             <b>Staff that never sleeps</b>
             <span>Functspot traps spam bots, every action is logged, and the assistant can ban, mute or set up channels when you ask.</span>
           </div>
-          <div class="why-card">
+          <div class="why-card" data-tilt>
             <img src="/assets/emojis/functs_heart.png" alt="" />
             <b>Free, online 24/7</b>
             <span>Hosted for you. No card, no trial timer, no paid tier to unlock what the demo already shows.</span>
           </div>
+        </div>
+      </section>
+
+      <section class="section data-section" id="data">
+        <div class="section-head">
+          <h2>Your server stays yours.</h2>
+          <p>Exactly what Functs keeps, and where it lives.</p>
+        </div>
+        <div class="data-grid">
+          <div class="data-card" data-tilt>
+            <img src="/assets/emojis/functs_lock.png" alt="" />
+            <b>Stored on the bot host</b>
+            <span>Server settings, level XP, Functspot counters, ticket transcripts and panel message IDs. Normal chat messages are not saved.</span>
+          </div>
+          <div class="data-card" data-tilt>
+            <img src="/assets/emojis/functs_pin.png" alt="" />
+            <b>Mirrored into your server</b>
+            <span>Settings and levels are backed up into private channels only the bot can read — that is how a restart restores everything.</span>
+          </div>
+          <div class="data-card" data-tilt>
+            <img src="/assets/emojis/functs_eye.png" alt="" />
+            <b>You can delete it</b>
+            <span>Remove the bot and delete its backup channels. The dashboard cleanup tool makes you type DELETE-ALL first so nothing goes by accident.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section faq-section" id="faq">
+        <div class="section-head">
+          <h2>Questions, answered.</h2>
+          <p>The things people ask before adding a bot.</p>
+        </div>
+        <div class="faq-grid">
+          <details class="faq-item">
+            <summary>Is it really free?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Yes. Hosted, online 24/7, every system included. No card, no trial timer, no paid tier.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How do I add it to my server?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Login with Discord, pick the server, then press <strong>Add to server</strong>. Discord asks for Manage Server on that server — that is Discord's rule for adding any bot. Functs then creates its own category, channels and panels.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Why does the invite ask for Administrator?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Functs creates channels and roles, moves ticket permissions and moderates members — that needs broad permissions. You can trim them after setup, but channel creation, private tickets and punishments will stop working without Manage Channels, Manage Roles and Moderate Members.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Do members need to learn commands?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>No. They open tickets, enter giveaways, vote, pick roles and vouch by clicking panels. Staff type <strong>!sticky</strong> once to place a sticky note; everything else is buttons or plain language in the staff channel.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What happens when the bot restarts or updates?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Settings and levels are restored from the backups inside your server, and giveaway end times survive. Panels are refreshed instead of duplicated. You may see a short offline blip during an update.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I use it in more than one server?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Yes. Every server gets its own dashboard, settings, levels and logs. One login manages all the servers where you have Manage Server.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What is the level cap?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Level 1,000. Chat and voice both give XP, you can assign a role per level, and levels are backed up so a restart never resets them.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>Can I change how everything looks?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Yes. Prefix, embed colours, emojis, channel names, messages, welcome text with <strong>{user}</strong> and <strong>{count}</strong>, vouch stars, giveaway defaults and notification roles are all editable in the dashboard.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>What does the assistant actually do?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>It has 41 real actions — ban, mute, purge, role changes, channel setup, points, promos — and it can read screenshots you upload. Ask in the staff channel or from the dashboard; it shows what it did and logs it.</p></div>
+          </details>
+          <details class="faq-item">
+            <summary>How do I remove it?<span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body"><p>Kick the bot from the server. If you also want the Functs channels and backups gone, use the dashboard cleanup tool — it requires typing DELETE-ALL and confirming in the browser.</p></div>
+          </details>
+        </div>
+      </section>
+
+      <section class="section contact-section" id="contact">
+        <div class="section-head">
+          <h2>Talk to a human.</h2>
+          <p>No ticket maze. The support server is where the developer actually answers.</p>
+        </div>
+        <div class="contact-grid">
+          <a class="contact-card contact-primary" id="support-link-contact" href="https://discord.gg/6zgHXYbKYh" target="_blank" rel="noreferrer">
+            <img src="/assets/emojis/functs_bell.png" alt="" />
+            <b>Support server</b>
+            <span>Bugs, questions, feature ideas — post them here and get an answer from the developer or another server owner.</span>
+            <em>Open Discord <span aria-hidden="true">↗</span></em>
+          </a>
+          <div class="contact-card">
+            <img src="/assets/emojis/functs_search.png" alt="" />
+            <b>Get a fast answer</b>
+            <span>Include your server name, what you expected and what happened, plus a screenshot if you can. That usually turns a long thread into one reply.</span>
+          </div>
+          <a class="contact-card" id="contact-login" href="/auth/login">
+            <img src="/assets/emojis/functs_heart.png" alt="" />
+            <b>Add Functs</b>
+            <span>Skip the questions and try it in your own server. It takes a login and a click, and nothing is permanent.</span>
+            <em>Login with Discord <span aria-hidden="true">→</span></em>
+          </a>
         </div>
       </section>
 
@@ -157,8 +298,19 @@
     </main>
 
     <footer class="landing-footer">
-      <span>Functs Bot</span>
-      <span>Not affiliated with Discord</span>
+      <div class="foot-brand">
+        <img src="/assets/logo.png" alt="" />
+        <div><b>Functs Bot</b><span>Every function. One bot.</span></div>
+      </div>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="#systems">Systems</a>
+        <a href="#why">Why</a>
+        <a href="#faq">FAQ</a>
+        <a href="#data">Data</a>
+        <a href="#contact">Contact</a>
+        <a id="foot-support" href="https://discord.gg/6zgHXYbKYh" target="_blank" rel="noreferrer">Support</a>
+      </nav>
+      <span class="foot-note">Not affiliated with Discord</span>
     </footer>
   </div>
 

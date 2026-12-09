@@ -689,7 +689,7 @@
     const grid = document.getElementById('sys-grid');
     grid.innerHTML = SYSTEMS.map(
       (system) => `
-      <button class="sys-tile" type="button" data-system="${system.key}" data-sound="off">
+      <button class="sys-tile" type="button" data-system="${system.key}" data-tilt="9" data-sound="off">
         <img src="/assets/emojis/${system.icon}.png" alt="" />
         <b>${system.name}</b>
         <span>${system.line}</span>

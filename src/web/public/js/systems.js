@@ -79,7 +79,7 @@
           html: msg({
             name: 'Alex',
             app: false,
-            text: 'Hi! My client keeps crashing.',
+            text: 'Hi! I need help with an order.',
             embed: embed({
               title: 'Ticket #0001',
               ic: 'functs_users',
@@ -98,14 +98,14 @@
       channel: '#giveaways',
       points: ['Host can enter too', 'Live entry count', 'Preset winner option'],
       steps: () => [
-        { type: 'typing', text: '/giveaway prize: DonutAC client | winners: 1 | 4d' },
+        { type: 'typing', text: '/giveaway prize: Nitro | winners: 1 | 4d' },
         {
           html: msg({
             embed: embed({
               title: 'Giveaway',
               ic: 'functs_gift',
               fields: [
-                ['functs_star', '<strong>Prize:</strong> 1x DonutAC client'],
+                ['functs_star', '<strong>Prize:</strong> 1x Nitro'],
                 ['functs_users', `<strong>Entries:</strong> <b data-count="121">0</b>`],
                 ['functs_clock', '<strong>Ends:</strong> in 4 days']
               ]
@@ -160,13 +160,12 @@
         },
         {
           html: msg({
-            name: 'Alex',
-            app: false,
             embed: embed({
-              title: 'New vouch',
-              ic: 'functs_star',
-              desc: '★★★★★ — fast trade, legit.'
-            })
+              title: 'Vouch Submitted',
+              ic: 'functs_check',
+              desc: '<strong>Vouched for Alex</strong> — they now have <strong>12</strong> vouches.<br>★★★★★<span class="dc-quote">quick and easy, thanks!</span>'
+            }),
+            buttons: btn('Vouch history', { ic: 'functs_clock' })
           }),
           wait: 650
         }
@@ -195,7 +194,7 @@
             embed: embed({
               title: 'Suggestion #12',
               ic: 'functs_chart',
-              desc: 'Add a trade channel for skins.',
+              desc: 'Add a movie night channel.',
               fields: [['functs_check', '<strong>14</strong> up · <strong>2</strong> down']]
             })
           }),
@@ -283,6 +282,7 @@
       channel: '#levels',
       points: ['Chat + voice XP', 'A role per level', 'Backed up daily'],
       steps: () => [
+        { html: msg({ name: 'Alex', app: false, text: 'gg' }) },
         {
           html: `<div class="xp-wrap">
             <div class="xp-top"><span>Level 4</span><span>120 / 700 XP</span></div>

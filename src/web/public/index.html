@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Functs Bot — every function, one bot</title>
-  <meta name="description" content="Functs Bot is a free Discord bot with tickets, giveaways, welcome messages, vouches, suggestions, sticky notes, honeypot, notification roles and webhook messages — all configured from a web dashboard." />
+  <meta name="description" content="Free Discord bot: tickets, giveaways, welcome, sticky notes, levels and more. One dashboard, no commands." />
   <link rel="icon" href="/assets/avatar.png" />
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/refresh.css" />
@@ -18,13 +18,12 @@
         <em class="brand-tag">one bot</em>
       </a>
       <nav class="nav-links">
-        <a href="#features">Features</a>
-        <a href="#how">How it works</a>
+        <a href="#systems">Systems</a>
         <a id="support-link-nav" href="https://discord.gg/6zgHXYbKYh" target="_blank" rel="noreferrer">Support</a>
       </nav>
       <div class="nav-spacer"></div>
       <a class="btn btn-ghost btn-small" id="demo-link" href="/demo" style="display:none">Try the demo</a>
-      <a class="btn btn-primary" id="login-link" href="/auth/login">Login with Discord</a>
+      <a class="btn btn-primary" id="login-link" href="/auth/login">Login</a>
     </header>
 
     <div class="notice" id="config-warning"></div>
@@ -32,21 +31,17 @@
     <main>
       <section class="hero">
         <div class="hero-copy" data-reveal>
-          <span class="hero-kicker"><span class="dot"></span> Free · Web dashboard · 24/7 ready</span>
+          <span class="hero-kicker"><span class="dot"></span> Free · No commands needed</span>
           <h1>Every function.<br />One <span class="accent">bot</span>.</h1>
-          <p class="lead">
-            Tickets, giveaways, welcome messages, vouches, suggestions, sticky notes, honeypot,
-            notification roles and webhook messages — configured from one clean dashboard.
-            No command memorizing.
-          </p>
+          <p class="lead">Tickets, giveaways, welcome, sticky notes, levels — one dashboard.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" id="login-hero" href="/auth/login">Login with Discord</a>
-            <a class="btn btn-ghost" href="#features">See everything it does</a>
+            <a class="btn btn-ghost" href="#systems">Open the systems</a>
           </div>
           <div class="hero-note">
-            <span><b>ƒ</b> 30 custom emojis included</span>
-            <span><b>→</b> Panels posted with one click</span>
-            <span><b>•</b> Only servers you manage</span>
+            <span><b>ƒ</b> 30 emojis</span>
+            <span><b>→</b> One-click panels</span>
+            <span><b>•</b> Your servers only</span>
           </div>
         </div>
 
@@ -65,9 +60,6 @@
                     <span class="dc-app">APP</span>
                     <span class="dc-time">Today at 4:25 AM</span>
                   </div>
-                  <div class="dc-text" style="margin-bottom:6px">
-                    <img class="dc-emoji big" src="/assets/emojis/functs_gift.png" alt="" />
-                  </div>
                   <div class="dc-embed">
                     <div class="dc-embed-title">
                       <img class="dc-emoji big" src="/assets/emojis/functs_gift.png" alt="" /> Giveaway
@@ -78,19 +70,11 @@
                     </div>
                     <div class="dc-field">
                       <img class="dc-emoji" src="/assets/emojis/functs_users.png" alt="" />
-                      <span><strong>Winners:</strong> 1</span>
-                    </div>
-                    <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/functs_pin.png" alt="" />
                       <span><strong>Entries:</strong> 121</span>
                     </div>
                     <div class="dc-field">
                       <img class="dc-emoji" src="/assets/emojis/functs_clock.png" alt="" />
-                      <span><strong>Ends:</strong> in 4 days (December 7, 2026 4:25 AM)</span>
-                    </div>
-                    <div class="dc-field">
-                      <img class="dc-emoji" src="/assets/emojis/functs_bell.png" alt="" />
-                      <span>Click <strong>Enter</strong> to join</span>
+                      <span><strong>Ends:</strong> in 4 days</span>
                     </div>
                   </div>
                   <div class="dc-buttons">
@@ -102,136 +86,72 @@
               </div>
             </div>
           </div>
-
-          <div class="hero-mini">
-            <div class="mini-head">
-              <img src="/assets/emojis/functs_ticket.png" alt="" /> Tickets
-            </div>
-            <p>Need help? Choose a type and fill in the form.<br /><br />A staff member will help as soon as they can.</p>
-            <div class="mini-select"><span>Choose a ticket type</span><span>⌄</span></div>
-          </div>
         </div>
       </section>
 
-      <section class="feature-strip" aria-label="Highlights">
-        <div class="feature-card">
-          <img src="/assets/emojis/functs_ticket.png" alt="" />
-          <div>
-            <h4>Ticket system</h4>
-            <p>Dropdown panel, private channels, claims and transcripts.</p>
-          </div>
-        </div>
-        <div class="feature-card">
-          <img src="/assets/emojis/functs_gift.png" alt="" />
-          <div>
-            <h4>Click-to-enter giveaways</h4>
-            <p>Live entry counts, timestamps and automatic winners.</p>
-          </div>
-        </div>
-        <div class="feature-card">
-          <img src="/assets/emojis/functs_chart.png" alt="" />
-          <div>
-            <h4>Everything from the web</h4>
-            <p>No config commands. Edit panels and see them live.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" id="features">
+      <section class="section systems-section" id="systems">
         <div class="section-head">
-          <h2>Nine systems. One bot.</h2>
-          <p>Every panel is fully customisable from the dashboard, with a live Discord preview while you edit.</p>
+          <h2>Pick a system.</h2>
+          <p>Click one to watch it work.</p>
         </div>
-        <div class="feature-grid">
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_ticket.png" alt="" /></div>
-            <h3>Tickets</h3>
-            <p>Automatic dropdown panel, up to 25 ticket types, 1–30 questions per type, private channels, claim and close with transcripts.</p>
-          </article>
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_gift.png" alt="" /></div>
-            <h3>Giveaways</h3>
-            <p>Run <code>/giveaway</code>, fill the form and a panel appears with prize, winners, live entries, exact end time and an Enter button.</p>
-          </article>
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_users.png" alt="" /></div>
-            <h3>Welcome</h3>
-            <p>Custom welcome message or embed with {user}, {server} and {count} placeholders. Test it straight from the dashboard.</p>
-          </article>
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_heart.png" alt="" /></div>
-            <h3>Vouches</h3>
-            <p>A panel with a vouch form, star ratings and a clean embed for every vouch. Choose the colours and wording.</p>
-          </article>
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_sparkles.png" alt="" /></div>
-            <h3>Suggestions</h3>
-            <p>Button panel, suggestion embeds, up/down votes, discussion threads and staff approve/deny buttons.</p>
-          </article>
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_pin.png" alt="" /></div>
-            <h3>Sticky notes</h3>
-            <p>Keep rules or important info at the bottom of a channel. The bot reposts it whenever someone talks.</p>
-          </article>
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_shield.png" alt="" /></div>
-            <h3>Honeypot</h3>
-            <p>A trap channel that instantly deletes messages and times out, kicks or bans whoever posts in it — with a log.</p>
-          </article>
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_bell.png" alt="" /></div>
-            <h3>Notifier</h3>
-            <p>Opt-in notification roles with one button per role, so members only get pinged for what they care about.</p>
-          </article>
-          <article class="feature-block">
-            <div class="feature-icon"><img src="/assets/emojis/functs_megaphone.png" alt="" /></div>
-            <h3>Messages &amp; webhooks</h3>
-            <p>Send announcements from the dashboard as the bot or as a custom webhook name and avatar, with embeds.</p>
-          </article>
-        </div>
+        <div class="sys-grid" id="sys-grid"></div>
       </section>
 
-      <section class="section" id="how">
-        <div class="section-head">
-          <h2>Up and running in minutes</h2>
-          <p>The code is ready. Two things need your Discord account: creating the app and putting it online — both free.</p>
-        </div>
-        <div class="steps">
-          <div class="step">
-            <h4>Create the app</h4>
-            <p>Open the Discord Developer Portal, click New Application, enable Server Members Intent and copy the token. Takes two minutes.</p>
-          </div>
-          <div class="step">
-            <h4>Put it online</h4>
-            <p>Run the included Docker setup on a free Oracle Always Free machine, or any host you like. The bot stays online 24/7 without your PC.</p>
-          </div>
-          <div class="step">
-            <h4>Log in &amp; click</h4>
-            <p>Log in here with Discord, pick your server, invite the bot and configure everything with live previews.</p>
-          </div>
+      <section class="section how-section" id="how">
+        <div class="how-row">
+          <div class="how-step"><b>01</b><span>Login with Discord</span></div>
+          <div class="how-step"><b>02</b><span>Pick your server</span></div>
+          <div class="how-step"><b>03</b><span>Turn systems on</span></div>
         </div>
       </section>
 
       <section class="cta-band">
         <div>
-          <h2>Ready to put every function to work?</h2>
-          <p>Free, open source and yours to host. The dashboard, emojis and panels are already built.</p>
+          <h2>Ready?</h2>
+          <p>Free. Yours. Online 24/7.</p>
         </div>
         <div class="hero-actions">
           <a class="btn btn-primary" id="login-cta" href="/auth/login">Login with Discord</a>
-          <a class="btn btn-ghost" id="support-link" href="https://discord.gg/6zgHXYbKYh" target="_blank" rel="noreferrer">Join the support server</a>
+          <a class="btn btn-ghost" id="support-link" href="https://discord.gg/6zgHXYbKYh" target="_blank" rel="noreferrer">Support server</a>
         </div>
       </section>
     </main>
 
     <footer class="landing-footer">
-      <span>Functs Bot — tickets, giveaways and more.</span>
-      <span>Not affiliated with Discord. Use only on servers you manage.</span>
+      <span>Functs Bot</span>
+      <span>Not affiliated with Discord</span>
     </footer>
   </div>
 
+  <dialog class="sheet" id="sys-sheet" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <img id="sheet-icon" src="/assets/emojis/functs_ticket.png" alt="" />
+      <div>
+        <h3 id="sheet-title">System</h3>
+        <p id="sheet-line">How it works in Discord</p>
+      </div>
+      <button class="sheet-close" id="sheet-close" type="button" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="stage" id="sheet-stage">
+        <div class="stage-bar"><i></i><i></i><i></i><span id="sheet-channel"># channel</span></div>
+        <div class="stage-body" id="sheet-scene"></div>
+      </div>
+      <aside class="sheet-side">
+        <ul class="sheet-points" id="sheet-points"></ul>
+        <div class="sheet-actions">
+          <button class="btn btn-ghost btn-small" id="sheet-replay" type="button">Replay</button>
+          <a class="btn btn-primary btn-small" id="sheet-invite" href="/auth/login">Add to server</a>
+        </div>
+      </aside>
+    </div>
+  </dialog>
+
   <div class="toast-wrap" id="toasts"></div>
   <script src="/js/sound.js"></script>
+  <script src="/js/systems.js"></script>
   <script src="/js/landing.js"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ import { allLevelRows, getSettings, importLevelRows, saveSettings } from '../cor
 // Render's free disk is wiped on every deploy. Level XP and the dashboard
 // settings are mirrored to a private Discord channel so both survive redeploys.
 const CHANNEL_NAME = 'functs-level-backup';
+const LEGACY_CHANNEL_NAME = 'waffle-level-backup';
 const FILE_NAME = 'levels.json';
 const MARKER = 'Functs level backup';
 const SETTINGS_FILE_NAME = 'settings.json';
@@ -17,15 +18,29 @@ const timers = new Map();
 const settingsTimers = new Map();
 const settingsSnapshots = new Map();
 
-function findBackupChannel(guild) {
-  return [...guild.channels.cache.values()].find(
-    (channel) => channel.type === ChannelType.GuildText && channel.name === CHANNEL_NAME
+// The channel was renamed during the rebrand; snapshots left in the old
+// waffle-level-backup channel must still be read or everyone loses progress.
+function findBackupChannels(guild) {
+  return [...guild.channels.cache.values()].filter(
+    (channel) =>
+      channel.type === ChannelType.GuildText &&
+      (channel.name === CHANNEL_NAME || channel.name === LEGACY_CHANNEL_NAME)
   );
+}
+
+function findBackupChannel(guild) {
+  const channels = findBackupChannels(guild);
+  return channels.find((channel) => channel.name === CHANNEL_NAME) || channels[0] || null;
 }
 
 async function ensureBackupChannel(guild) {
   const existing = findBackupChannel(guild);
-  if (existing) return existing;
+  if (existing) {
+    if (existing.name === LEGACY_CHANNEL_NAME && guild.members.me?.permissions.has(P.ManageChannels)) {
+      await existing.setName(CHANNEL_NAME, 'Functs Bot rename').catch(() => null);
+    }
+    return existing;
+  }
   const me = guild.members.me;
   if (!me?.permissions.has(P.ManageChannels)) return null;
   const channel = await guild.channels
@@ -103,30 +118,40 @@ export async function backupLevels(guild) {
   }
 }
 
-export async function restoreLevels(guild) {
-  if (!guild) return { restored: 0 };
-  const channel = findBackupChannel(guild);
-  if (!channel) return { restored: 0 };
-  try {
-    const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-    if (!messages) return { restored: 0 };
-    let attachment = null;
+async function readSnapshots(guild, fileName) {
+  const found = [];
+  for (const channel of findBackupChannels(guild)) {
+    const messages = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+    if (!messages) continue;
     for (const message of messages.values()) {
-      const found = [...(message.attachments?.values?.() || [])].find((item) => item.name === FILE_NAME);
-      if (found) {
-        attachment = found;
-        break;
+      for (const attachment of message.attachments?.values?.() || []) {
+        if (attachment.name !== fileName) continue;
+        const response = await fetch(attachment.url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+        const data = response?.ok ? await response.json().catch(() => null) : null;
+        if (data && String(data.guildId) === String(guild.id)) found.push(data);
       }
     }
-    if (!attachment) return { restored: 0 };
-    const response = await fetch(attachment.url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
-    if (!response?.ok) return { error: 'backup_download_failed' };
-    const data = await response.json().catch(() => null);
-    if (!data || String(data.guildId) !== String(guild.id) || !Array.isArray(data.levels)) {
-      return { error: 'backup_invalid' };
+  }
+  return found;
+}
+
+export async function restoreLevels(guild) {
+  if (!guild) return { restored: 0 };
+  try {
+    // Every snapshot ever written is merged with MAX, so a newer deploy can
+    // never lower anyone's XP even if an old snapshot sits in a stale channel.
+    const members = new Set();
+    let newest = null;
+    for (const data of await readSnapshots(guild, FILE_NAME)) {
+      if (!Array.isArray(data.levels)) continue;
+      importLevelRows(guild.id, data.levels.slice(0, 10_000));
+      for (const row of data.levels) {
+        const userId = String(row?.user_id ?? row?.userId ?? '').trim();
+        if (userId) members.add(userId);
+      }
+      if (data.savedAt && (!newest || data.savedAt > newest)) newest = data.savedAt;
     }
-    const restored = importLevelRows(guild.id, data.levels.slice(0, 10_000));
-    return { restored, savedAt: data.savedAt || null };
+    return members.size ? { restored: members.size, savedAt: newest } : { restored: 0 };
   } catch (error) {
     console.error(`[levelbackup] restore failed in ${guild.name}:`, error.message);
     return { error: error.message };
@@ -185,29 +210,15 @@ export async function backupSettings(guild) {
 
 export async function restoreSettings(guild) {
   if (!guild) return { restored: false };
-  const channel = findBackupChannel(guild);
-  if (!channel) return { restored: false };
   try {
-    const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-    if (!messages) return { restored: false };
-    let attachment = null;
-    for (const message of messages.values()) {
-      const found = [...(message.attachments?.values?.() || [])].find((item) => item.name === SETTINGS_FILE_NAME);
-      if (found) {
-        attachment = found;
-        break;
-      }
-    }
-    if (!attachment) return { restored: false };
-    const response = await fetch(attachment.url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
-    if (!response?.ok) return { error: 'backup_download_failed' };
-    const data = await response.json().catch(() => null);
-    if (!data || String(data.guildId) !== String(guild.id) || !data.settings || typeof data.settings !== 'object') {
-      return { error: 'backup_invalid' };
-    }
-    const settings = saveSettings(guild.id, data.settings);
+    const snapshots = (await readSnapshots(guild, SETTINGS_FILE_NAME))
+      .filter((data) => data.settings && typeof data.settings === 'object')
+      .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
+    if (!snapshots.length) return { restored: false };
+    const newest = snapshots[0];
+    const settings = saveSettings(guild.id, newest.settings);
     settingsSnapshots.set(guild.id, JSON.stringify(settings));
-    return { restored: true, savedAt: data.savedAt || null };
+    return { restored: true, savedAt: newest.savedAt || null };
   } catch (error) {
     console.error(`[levelbackup] settings restore failed in ${guild.name}:`, error.message);
     return { error: error.message };
@@ -224,13 +235,16 @@ export function scheduleSettingsBackup(guild) {
   settingsTimers.set(guild.id, timer);
 }
 
+export async function backupAllGuilds(client) {
+  if (!client?.guilds?.cache) return;
+  for (const guild of client.guilds.cache.values()) {
+    await backupLevels(guild);
+    await backupSettings(guild);
+  }
+}
+
 export function startLevelBackupScheduler(client) {
-  const run = async () => {
-    for (const guild of client.guilds.cache.values()) {
-      await backupLevels(guild);
-      await backupSettings(guild);
-    }
-  };
+  const run = () => backupAllGuilds(client).catch((error) => console.error('[levelbackup] scheduled backup:', error.message));
   const initial = setTimeout(run, 60_000);
   if (typeof initial.unref === 'function') initial.unref();
   const interval = setInterval(run, BACKUP_INTERVAL_MS);

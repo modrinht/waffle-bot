@@ -161,8 +161,10 @@ async function grantXp(guild, member, { xp = 0, messages = 0, voiceSeconds = 0 }
   const newLevel = levelForXp(Number(row?.xp || 0));
   if (newLevel > oldLevel) {
     await applyLevelUp(guild, member, newLevel, settings, oldLevel);
-    scheduleLevelBackup(guild);
   }
+  // Every gain schedules a debounced snapshot, so a restart can never roll back
+  // more than ~45s of progress.
+  scheduleLevelBackup(guild);
   return row;
 }
 

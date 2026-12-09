@@ -24,7 +24,7 @@ import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
 import { startJailScheduler } from './features/jail.js';
 import * as levels from './features/levels.js';
-import { startLevelBackupScheduler, restoreLevels, restoreSettings } from './features/levelbackup.js';
+import { startLevelBackupScheduler, backupAllGuilds, restoreLevels, restoreSettings } from './features/levelbackup.js';
 import { restoreStickies } from './features/sticky.js';
 import * as logging from './features/logging.js';
 
@@ -333,6 +333,17 @@ export async function startBot() {
 
   client = buildClient(true);
   wire(client);
+  // Deploys and free-tier restarts wipe the disk, so flush a fresh snapshot
+  // before the process goes down instead of losing everything since the last
+  // 5-minute backup.
+  if (!process.listenerCount('SIGTERM')) {
+    const flushAndExit = () => {
+      const flush = client ? backupAllGuilds(client).catch(() => null) : Promise.resolve(null);
+      Promise.race([flush, new Promise((resolve) => setTimeout(resolve, 8000))]).finally(() => process.exit(0));
+    };
+    process.once('SIGTERM', flushAndExit);
+    process.once('SIGINT', flushAndExit);
+  }
   try {
     await client.login(env.token);
   } catch (error) {

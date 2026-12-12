@@ -18,6 +18,7 @@ import {
   guildStats,
   listAudit,
   loadAiHistory,
+  listEntries,
   listGiveaways,
   listLevels,
   listPoints,
@@ -39,7 +40,9 @@ import { ensureFunctsAdminRole, uploadFunctsEmojis } from '../core/assets.js';
 import { sendBroadcast } from '../features/webhook.js';
 import { postTicketPanel } from '../features/tickets.js';
 import {
+  clearGiveawayWinner,
   endGiveaway,
+  lockGiveawayWinner,
   pickGiveawayChannel,
   rerollGiveaway,
   resolvePresetWinner
@@ -740,30 +743,50 @@ export function createApp() {
       const demo = Boolean(req.session.demo);
       let meta;
       let giveawayChannelId = '';
+      let clientGuild = null;
       if (demo) {
         meta = demoMeta();
         giveawayChannelId = settings.giveaways.channelId || '';
       } else {
         const client = getClient();
-        const guild = client?.guilds?.cache?.get(id);
-        meta = guildMeta(guild);
-        if (guild) {
-          const picked = await pickGiveawayChannel(guild, settings);
+        clientGuild = client?.guilds?.cache?.get(id) || null;
+        meta = guildMeta(clientGuild);
+        if (clientGuild) {
+          const picked = await pickGiveawayChannel(clientGuild, settings);
           giveawayChannelId = picked?.id || '';
         }
       }
-      const giveaways = listGiveaways(id).map((giveaway) => ({
-        id: giveaway.id,
-        title: giveaway.title,
-        prize: giveaway.prize,
-        winners: giveaway.winners,
-        entries: giveaway.entries,
-        ends_at: giveaway.ends_at,
-        ended: Boolean(giveaway.ended),
-        channel_id: giveaway.channel_id,
-        host_id: giveaway.host_id,
-        forced_winner: giveaway.forced_winner || ''
-      }));
+      const giveaways = [];
+      for (const giveaway of listGiveaways(id)) {
+        const row = {
+          id: giveaway.id,
+          title: giveaway.title,
+          prize: giveaway.prize,
+          winners: giveaway.winners,
+          entries: giveaway.entries,
+          ends_at: giveaway.ends_at,
+          ended: Boolean(giveaway.ended),
+          channel_id: giveaway.channel_id,
+          host_id: giveaway.host_id,
+          forced_winner: giveaway.forced_winner || '',
+          entrants: []
+        };
+        if (!giveaway.ended) {
+          const entryIds = listEntries(giveaway.id).slice(0, 100);
+          let members = null;
+          if (!demo && clientGuild && entryIds.length) {
+            members = await clientGuild.members.fetch({ user: entryIds }).catch(() => null);
+          }
+          row.entrants = entryIds.map((userId) => {
+            const member = members?.get?.(userId) || clientGuild?.members?.cache?.get?.(userId);
+            return {
+              id: userId,
+              name: member?.displayName || member?.user?.username || `Member ${userId.slice(-4)}`
+            };
+          });
+        }
+        giveaways.push(row);
+      }
       const levels = listLevels(id, 50).map((row) => ({ userId: row.user_id, ...levelSummary(row) }));
       const reactionRoles = listReactionRolePanels(id).map((panel) => ({
         messageId: panel.messageId,
@@ -1230,6 +1253,60 @@ export function createApp() {
       if (!giveaway.ended) return res.status(400).json({ error: 'End the giveaway before rerolling.' });
       const winners = await rerollGiveaway(getClient(), giveaway);
       res.json({ ok: true, winners });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/giveaways/:giveawayId/winner',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      const giveaway = getGiveaway(Number(req.params.giveawayId));
+      if (!giveaway || giveaway.guild_id !== req.params.id) {
+        return res.status(404).json({ error: 'Giveaway not found.' });
+      }
+      const result = lockGiveawayWinner(giveaway, req.body?.userId);
+      if (result.error) return res.status(400).json({ error: result.error });
+      let name = '';
+      if (!req.session.demo) {
+        const guild = liveGuild(req, res);
+        if (!guild) return;
+        const member = await guild.members.fetch(result.userId).catch(() => null);
+        name = member?.displayName || member?.user?.username || '';
+        addAudit({
+          guildId: req.params.id,
+          kind: 'giveaway',
+          actorId: req.session.user.id,
+          summary: `Winner picked for "${giveaway.title}" (locked until it ends)`
+        });
+      }
+      res.json({ ok: true, demo: Boolean(req.session.demo), userId: result.userId, name });
+    })
+  );
+
+  app.delete(
+    '/api/guilds/:id/giveaways/:giveawayId/winner',
+    requireAuth,
+    guildAccess,
+    asyncHandler(async (req, res) => {
+      const giveaway = getGiveaway(Number(req.params.giveawayId));
+      if (!giveaway || giveaway.guild_id !== req.params.id) {
+        return res.status(404).json({ error: 'Giveaway not found.' });
+      }
+      const result = clearGiveawayWinner(giveaway);
+      if (result.error) return res.status(400).json({ error: result.error });
+      if (!req.session.demo) {
+        const guild = liveGuild(req, res);
+        if (!guild) return;
+        addAudit({
+          guildId: req.params.id,
+          kind: 'giveaway',
+          actorId: req.session.user.id,
+          summary: `Winner pick cleared for "${giveaway.title}"`
+        });
+      }
+      res.json({ ok: true, demo: Boolean(req.session.demo) });
     })
   );
 

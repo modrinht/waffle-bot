@@ -1,9 +1,125 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { getSettings, saveSettings } from '../core/db.js';
+import { AUTO_CHANNEL_KEYS } from '../core/settings.js';
+import { scheduleSettingsBackup } from './levelbackup.js';
 import { postFunctspotPanel } from './honeypot.js';
 import { postDonutStatsPanel } from './donutstats.js';
 
 const CATEGORY_NAME = 'ƒ︱Functs Bot';
+
+const FEATURES = {
+  giveaways: {
+    name: '📢︱announcements',
+    set: (settings, id) => {
+      settings.giveaways.channelId = id;
+    }
+  },
+  welcome: {
+    name: '👋︱welcome',
+    set: (settings, id) => {
+      settings.welcome.channelId = id;
+    }
+  },
+  tickets: {
+    name: '🎫︱tickets',
+    set: (settings, id) => {
+      settings.tickets.panelChannelId = id;
+    }
+  },
+  vouches: {
+    name: '💖︱vouches',
+    set: (settings, id) => {
+      settings.vouches.channelId = id;
+      if (!settings.vouches.panelChannelId) settings.vouches.panelChannelId = id;
+    }
+  },
+  suggestions: {
+    name: '💡︱suggestions',
+    set: (settings, id) => {
+      settings.suggestions.channelId = id;
+      if (!settings.suggestions.panelChannelId) settings.suggestions.panelChannelId = id;
+    }
+  },
+  functspot: {
+    name: 'ƒ︱functspot',
+    set: (settings, id) => {
+      settings.honeypot.channelId = id;
+    }
+  },
+  notifier: {
+    name: '🔔︱notifier',
+    set: (settings, id) => {
+      settings.notifier.channelId = id;
+    }
+  },
+  donutstats: {
+    name: '📊︱donutstats',
+    options: { rateLimitPerUser: 60 },
+    set: (settings, id) => {
+      settings.donutstats.channelId = id;
+    }
+  },
+  logs: {
+    name: '📋︱logs',
+    set: (settings, id) => {
+      settings.logChannelId = id;
+    }
+  }
+};
+
+for (const key of AUTO_CHANNEL_KEYS) {
+  if (!FEATURES[key]) throw new Error(`Missing channel feature: ${key}`);
+}
+
+export function clearChannelRefs(settings, id) {
+  if (!id) return;
+  const same = (value) => value === id;
+  if (same(settings.giveaways?.channelId)) settings.giveaways.channelId = '';
+  if (same(settings.welcome?.channelId)) settings.welcome.channelId = '';
+  if (same(settings.tickets?.panelChannelId)) settings.tickets.panelChannelId = '';
+  if (same(settings.vouches?.channelId)) settings.vouches.channelId = '';
+  if (same(settings.vouches?.panelChannelId)) settings.vouches.panelChannelId = '';
+  if (same(settings.suggestions?.channelId)) settings.suggestions.channelId = '';
+  if (same(settings.suggestions?.panelChannelId)) settings.suggestions.panelChannelId = '';
+  if (same(settings.honeypot?.channelId)) settings.honeypot.channelId = '';
+  if (same(settings.notifier?.channelId)) settings.notifier.channelId = '';
+  if (same(settings.donutstats?.channelId)) settings.donutstats.channelId = '';
+  if (same(settings.logChannelId)) settings.logChannelId = '';
+}
+
+/* A channel the bot made and the user then deleted must stay gone.
+   Remember which channels are ours and which ones were removed. */
+export function noteChannelDeleted(guild, channel) {
+  if (!guild?.id || !channel?.id) return null;
+  const settings = JSON.parse(JSON.stringify(getSettings(guild.id)));
+  const owned = { ...(settings.setup?.owned || {}) };
+  const refs = {
+    giveaways: settings.giveaways?.channelId,
+    welcome: settings.welcome?.channelId,
+    tickets: settings.tickets?.panelChannelId,
+    vouches: [settings.vouches?.channelId, settings.vouches?.panelChannelId],
+    suggestions: [settings.suggestions?.channelId, settings.suggestions?.panelChannelId],
+    functspot: settings.honeypot?.channelId,
+    notifier: settings.notifier?.channelId,
+    donutstats: settings.donutstats?.channelId,
+    logs: settings.logChannelId
+  };
+  const key =
+    AUTO_CHANNEL_KEYS.find((name) => owned[name] === channel.id) ||
+    AUTO_CHANNEL_KEYS.find((name) => {
+      const ref = refs[name];
+      return Array.isArray(ref) ? ref.includes(channel.id) : ref === channel.id;
+    });
+  if (!key) return null;
+
+  delete owned[key];
+  const deleted = [...new Set([...(settings.setup?.deleted || []), key])];
+  const next = { ...settings, setup: { ...settings.setup, owned, deleted } };
+  clearChannelRefs(next, channel.id);
+  saveSettings(guild.id, next);
+  if (guild.channels) scheduleSettingsBackup(guild);
+  return key;
+}
 
 export async function ensureFeatureChannels(guild, { force = false } = {}) {
   const me = guild.members.me;
@@ -15,8 +131,12 @@ export async function ensureFeatureChannels(guild, { force = false } = {}) {
   }
 
   const settings = JSON.parse(JSON.stringify(getSettings(guild.id)));
+  settings.setup = settings.setup || {};
+  const owned = { ...(settings.setup.owned || {}) };
+  const deleted = new Set(Array.isArray(settings.setup.deleted) ? settings.setup.deleted : []);
   const created = [];
-  let category = guild.channels.cache.find(
+  const findCached = (predicate) => [...guild.channels.cache.values()].find(predicate);
+  let category = findCached(
     (channel) => channel.type === ChannelType.GuildCategory && channel.name === CATEGORY_NAME
   );
 
@@ -26,16 +146,38 @@ export async function ensureFeatureChannels(guild, { force = false } = {}) {
     return category;
   }
 
-  async function ensure(currentId, name, options = {}) {
-    if (currentId) {
-      const found =
-        guild.channels.cache.get(currentId) || (await guild.channels.fetch(currentId).catch(() => null));
-      if (found) return { id: currentId, channel: found, created: false };
+  const resolveChannel = async (id) =>
+    guild.channels.cache.get(id) || (await guild.channels.fetch(id).catch(() => null));
+
+  async function ensure(key, currentId, name, options = {}) {
+    if (key) {
+      const current = currentId ? await resolveChannel(currentId) : null;
+      if (current) {
+        owned[key] = current.id;
+        deleted.delete(key);
+        return { id: current.id, channel: current, created: false };
+      }
+      if (owned[key]) {
+        const removedId = owned[key];
+        delete owned[key];
+        deleted.add(key);
+        return { id: null, removedId, created: false, removed: true };
+      }
+      if (deleted.has(key)) {
+        return { id: null, created: false, removed: true, stayedDeleted: true };
+      }
     }
-    const existing = guild.channels.cache.find(
+
+    const existing = findCached(
       (channel) => channel.type === ChannelType.GuildText && channel.name === name
     );
-    if (existing) return { id: existing.id, channel: existing, created: false };
+    if (existing) {
+      if (key) {
+        owned[key] = existing.id;
+        deleted.delete(key);
+      }
+      return { id: existing.id, channel: existing, created: false };
+    }
 
     const parent = await ensureCategory();
     const channel = await guild.channels.create({
@@ -44,36 +186,38 @@ export async function ensureFeatureChannels(guild, { force = false } = {}) {
       parent: parent.id,
       ...options
     });
+    if (key) {
+      owned[key] = channel.id;
+      deleted.delete(key);
+    }
     created.push(name);
     return { id: channel.id, channel, created: true };
   }
 
-  settings.giveaways.channelId = (await ensure(settings.giveaways.channelId, '📢︱announcements')).id;
-  settings.welcome.channelId = (await ensure(settings.welcome.channelId, '👋︱welcome')).id;
-  settings.tickets.panelChannelId = (await ensure(settings.tickets.panelChannelId, '🎫︱tickets')).id;
+  const results = {};
+  for (const [key, feature] of Object.entries(FEATURES)) {
+    const currentId =
+      key === 'logs'
+        ? settings.logChannelId
+        : key === 'functspot'
+          ? settings.honeypot.channelId
+          : key === 'tickets'
+            ? settings.tickets.panelChannelId
+            : settings[key].channelId;
+    results[key] = await ensure(key, currentId, feature.name, feature.options);
+    if (results[key].removed) {
+      clearChannelRefs(settings, results[key].removedId || currentId);
+    } else if (results[key].id) {
+      feature.set(settings, results[key].id);
+    }
+  }
 
-  const vouch = await ensure(settings.vouches.channelId, '💖︱vouches');
-  settings.vouches.channelId = vouch.id;
-  if (!settings.vouches.panelChannelId) settings.vouches.panelChannelId = vouch.id;
+  if (results.functspot.created) settings.honeypot.enabled = true;
 
-  const suggestions = await ensure(settings.suggestions.channelId, '💡︱suggestions');
-  settings.suggestions.channelId = suggestions.id;
-  if (!settings.suggestions.panelChannelId) settings.suggestions.panelChannelId = suggestions.id;
-
-  const functspot = await ensure(settings.honeypot.channelId, 'ƒ︱functspot');
-  settings.honeypot.channelId = functspot.id;
-  if (functspot.created) settings.honeypot.enabled = true;
-
-  settings.notifier.channelId = (await ensure(settings.notifier.channelId, '🔔︱notifier')).id;
-
-  const donut = await ensure(settings.donutstats.channelId, '📊︱donutstats', { rateLimitPerUser: 60 });
-  settings.donutstats.channelId = donut.id;
-
-  settings.logChannelId = (await ensure(settings.logChannelId, '📋︱logs')).id;
-
-  if (donut.channel?.isTextBased()) {
+  const donut = results.donutstats.channel;
+  if (donut?.isTextBased()) {
     const everyone = guild.roles.everyone;
-    await donut.channel.permissionOverwrites
+    await donut.permissionOverwrites
       .edit(everyone, {
         ViewChannel: true,
         ReadMessageHistory: true,
@@ -87,7 +231,7 @@ export async function ensureFeatureChannels(guild, { force = false } = {}) {
         CreatePrivateThreads: false
       })
       .catch(() => null);
-    await donut.channel.permissionOverwrites
+    await donut.permissionOverwrites
       .edit(me, {
         ViewChannel: true,
         SendMessages: true,
@@ -97,21 +241,23 @@ export async function ensureFeatureChannels(guild, { force = false } = {}) {
         ManageMessages: true
       })
       .catch(() => null);
-    await donut.channel.setRateLimitPerUser(60).catch(() => null);
+    await donut.setRateLimitPerUser(60).catch(() => null);
   }
 
+  settings.setup.owned = owned;
+  settings.setup.deleted = [...deleted];
   saveSettings(guild.id, settings);
 
-  if (settings.honeypot.enabled) {
+  if (settings.honeypot.enabled && settings.honeypot.channelId) {
     await postFunctspotPanel(guild.client, guild, settings).catch((error) =>
       console.error('[channels] functspot panel:', error.message)
     );
   }
-  if (settings.donutstats.enabled) {
+  if (settings.donutstats.enabled && settings.donutstats.channelId) {
     await postDonutStatsPanel(guild.client, guild, settings).catch((error) =>
       console.error('[channels] donutstats panel:', error.message)
     );
   }
 
-  return { created };
+  return { created, deleted: [...deleted] };
 }

@@ -22,6 +22,7 @@ import {
   listEntries,
   markGiveawayEnded,
   removeEntry,
+  setGiveawayForcedWinner,
   setGiveawayMessage,
   setGiveawayWinners
 } from '../core/db.js';
@@ -177,6 +178,25 @@ export async function resolvePresetWinner(guild, raw) {
   const member = await guild.members.fetch(id).catch(() => null);
   if (!member) return { error: `I could not find a member with the ID ${id} in this server.` };
   return { userId: member.id };
+}
+
+/* Lock a winner ahead of the draw. Only members who already clicked Enter
+   can be picked, so the public giveaway stays a normal joinable one. */
+export function lockGiveawayWinner(giveaway, userId) {
+  if (!giveaway) return { error: 'Giveaway not found.' };
+  if (giveaway.ended) return { error: 'That giveaway already ended.' };
+  const id = String(userId || '').trim();
+  if (!SNOWFLAKE.test(id)) return { error: 'Pick a member from the people who joined.' };
+  if (!hasEntry(giveaway.id, id)) return { error: 'That member has not joined this giveaway yet.' };
+  setGiveawayForcedWinner(giveaway.id, id);
+  return { userId: id };
+}
+
+export function clearGiveawayWinner(giveaway) {
+  if (!giveaway) return { error: 'Giveaway not found.' };
+  if (giveaway.ended) return { error: 'That giveaway already ended.' };
+  setGiveawayForcedWinner(giveaway.id, null);
+  return { ok: true };
 }
 
 export async function handleModal(interaction) {

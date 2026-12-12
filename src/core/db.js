@@ -367,6 +367,10 @@ export function markGiveawayEnded(id) {
   getDb().prepare('UPDATE giveaways SET ended = 1 WHERE id = ?').run(id);
 }
 
+export function setGiveawayForcedWinner(giveawayId, userId) {
+  getDb().prepare('UPDATE giveaways SET forced_winner = ? WHERE id = ?').run(userId || null, giveawayId);
+}
+
 export function setGiveawayWinners(giveawayId, userIds) {
   getDb().prepare('DELETE FROM giveaway_winners WHERE giveaway_id = ?').run(giveawayId);
   const insert = getDb().prepare(

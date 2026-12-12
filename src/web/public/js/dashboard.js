@@ -657,15 +657,29 @@ function overviewView() {
 
 function giveawayRow(giveaway) {
   const ended = Boolean(giveaway.ended);
-  const preset = !ended && giveaway.forced_winner
-    ? ` · <span title="This member wins no matter what">🎯 preset winner</span>`
+  const entrants = Array.isArray(giveaway.entrants) ? giveaway.entrants : [];
+  const picked = !ended && giveaway.forced_winner
+    ? entrants.find((entrant) => entrant.id === giveaway.forced_winner)
+    : null;
+  const lock = !ended && giveaway.forced_winner
+    ? ` · <span title="This member wins when the giveaway ends">🎯 ${esc(picked?.name || 'winner picked')} will win</span>`
     : '';
+  const picker = ended
+    ? ''
+    : `<span class="gw-pick">
+        <select data-gw-pick="${esc(giveaway.id)}" aria-label="Pick the winner"${entrants.length ? '' : ' disabled'}>
+          <option value="">${entrants.length ? '🎲 Random winner' : 'No entries yet'}</option>
+          ${entrants.map((entrant) => `<option value="${esc(entrant.id)}"${entrant.id === giveaway.forced_winner ? ' selected' : ''}>${esc(entrant.name)}</option>`).join('')}
+        </select>
+        <button type="button" class="btn btn-ghost btn-small" data-action="pick-gw" data-id="${esc(giveaway.id)}"${entrants.length ? '' : ' disabled'}>Save pick</button>
+      </span>`;
   return `<div class="list-row">
     <div class="grow">
       <div class="title">${esc(giveaway.title || 'Giveaway')} · ${esc(giveaway.prize || '')}</div>
-      <div class="sub">${Number(giveaway.entries || 0)} entries · ${Number(giveaway.winners || 1)} winner${Number(giveaway.winners) === 1 ? '' : 's'} · ${ended ? 'ended' : `ends ${esc(relative(giveaway.ends_at))}`}${preset}</div>
+      <div class="sub">${Number(giveaway.entries || 0)} entries · ${Number(giveaway.winners || 1)} winner${Number(giveaway.winners) === 1 ? '' : 's'} · ${ended ? 'ended' : `ends ${esc(relative(giveaway.ends_at))}`}${lock}</div>
     </div>
     <div class="tab-actions">
+      ${picker}
       ${ended
         ? `<button type="button" class="btn btn-ghost btn-small" data-action="reroll-gw" data-id="${esc(giveaway.id)}">Reroll</button>`
         : `<button type="button" class="btn btn-danger btn-small" data-action="end-gw" data-id="${esc(giveaway.id)}">End</button>`}
@@ -2697,6 +2711,21 @@ async function rerollGiveaway(id) {
   toast(`Rerolled — ${result.winners.length} new winner${result.winners.length === 1 ? '' : 's'}.`);
 }
 
+async function pickGiveawayWinner(id) {
+  const select = document.querySelector(`select[data-gw-pick="${id}"]`);
+  const userId = select?.value || '';
+  const result = userId
+    ? await api(`/api/guilds/${state.guildId}/giveaways/${id}/winner`, { method: 'POST', body: JSON.stringify({ userId }) })
+    : await api(`/api/guilds/${state.guildId}/giveaways/${id}/winner`, { method: 'DELETE', body: '{}' });
+  await refreshLight();
+  render();
+  toast(
+    userId
+      ? `${result.name || 'That member'} will win when this giveaway ends. Everyone can still enter.`
+      : 'Pick cleared — a random entrant will win when this giveaway ends.'
+  );
+}
+
 async function createDashboardGiveaway() {
   const prize = document.getElementById('gw-prize')?.value.trim() || '';
   const title = document.getElementById('gw-title')?.value.trim() || '';
@@ -3023,6 +3052,9 @@ document.addEventListener('click', async (event) => {
         break;
       case 'reroll-gw':
         await rerollGiveaway(target.dataset.id);
+        break;
+      case 'pick-gw':
+        await pickGiveawayWinner(target.dataset.id);
         break;
       case 'send-message':
         await sendMessage();

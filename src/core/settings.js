@@ -159,6 +159,18 @@ function q(id, label, placeholder, style = 'short', required = true, minLength =
   return { id, label, placeholder, style, required, minLength };
 }
 
+export const AUTO_CHANNEL_KEYS = [
+  'giveaways',
+  'welcome',
+  'tickets',
+  'vouches',
+  'suggestions',
+  'functspot',
+  'notifier',
+  'donutstats',
+  'logs'
+];
+
 export function defaultSettings() {
   return {
     version: 1,
@@ -166,7 +178,9 @@ export function defaultSettings() {
     memberRoleId: '',
     logChannelId: '',
     setup: {
-      autoChannels: true
+      autoChannels: true,
+      owned: {},
+      deleted: []
     },
     roles: {
       includeBots: false
@@ -478,7 +492,21 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
   settings.staffRoleId = snowflake(src.staffRoleId);
   settings.memberRoleId = snowflake(src.memberRoleId);
   settings.logChannelId = snowflake(src.logChannelId);
-  settings.setup = { autoChannels: bool(src.setup?.autoChannels, true) };
+  /* owned/deleted must replace, not merge — a removed channel has to disappear
+     from the stored map, which a deep merge would silently keep. */
+  const setupSrc =
+    input && typeof input === 'object' && input.setup && typeof input.setup === 'object'
+      ? input.setup
+      : src.setup;
+  const ownedSrc = setupSrc?.owned && typeof setupSrc.owned === 'object' ? setupSrc.owned : {};
+  const owned = {};
+  for (const key of AUTO_CHANNEL_KEYS) {
+    const id = snowflake(ownedSrc[key]);
+    if (id) owned[key] = id;
+  }
+  const deletedSrc = Array.isArray(setupSrc?.deleted) ? setupSrc.deleted : [];
+  const deleted = [...new Set(deletedSrc.filter((key) => AUTO_CHANNEL_KEYS.includes(key)))];
+  settings.setup = { autoChannels: bool(setupSrc?.autoChannels, true), owned, deleted };
   settings.roles = { includeBots: bool(src.roles?.includeBots, false) };
 
   const pr = src.prefix || {};

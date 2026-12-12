@@ -18,7 +18,7 @@ import {
 import { ensureFunctsAdminRole, uploadFunctsEmojis } from './core/assets.js';
 import { commands, commandMap } from './commands/index.js';
 import { routeComponent, handleMessage, handleMemberAdd, memberRole, reactionroles } from './features/index.js';
-import { ensureFeatureChannels } from './features/channels.js';
+import { ensureFeatureChannels, noteChannelDeleted } from './features/channels.js';
 import { tidyDonutStatsChannel } from './features/donutstats.js';
 import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
@@ -265,6 +265,15 @@ export async function startBot() {
 
     client.on(Events.MessageDelete, (message) => {
       logging.onMessageDelete(message).catch((error) => console.error('[log] message delete:', error.message));
+    });
+
+    client.on(Events.ChannelDelete, (channel) => {
+      try {
+        const key = noteChannelDeleted(channel.guild, channel);
+        if (key) console.log(`[channels] ${key} channel deleted by user - it will stay deleted`);
+      } catch (error) {
+        console.warn('[channels] delete note:', error.message);
+      }
     });
 
     client.on(Events.MessageUpdate, (oldMessage, newMessage) => {

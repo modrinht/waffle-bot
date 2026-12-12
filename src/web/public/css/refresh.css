@@ -1972,6 +1972,36 @@ select {
   color: var(--muted-2);
 }
 
+.gw-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gw-pick select {
+  max-width: 190px;
+}
+
+@media (max-width: 560px) {
+  .list-row {
+    flex-wrap: wrap;
+  }
+
+  .list-row .tab-actions {
+    width: 100%;
+  }
+
+  .gw-pick {
+    width: 100%;
+  }
+
+  .gw-pick select {
+    flex: 1;
+    max-width: none;
+  }
+}
+
 .empty {
   padding: 40px 20px;
   text-align: center;

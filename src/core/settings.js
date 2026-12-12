@@ -168,6 +168,9 @@ export function defaultSettings() {
     setup: {
       autoChannels: true
     },
+    roles: {
+      includeBots: false
+    },
     prefix: {
       enabled: true,
       value: '!',
@@ -476,6 +479,7 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
   settings.memberRoleId = snowflake(src.memberRoleId);
   settings.logChannelId = snowflake(src.logChannelId);
   settings.setup = { autoChannels: bool(src.setup?.autoChannels, true) };
+  settings.roles = { includeBots: bool(src.roles?.includeBots, false) };
 
   const pr = src.prefix || {};
   const rawPrefix = typeof pr.value === 'string' ? pr.value.trim() : '';

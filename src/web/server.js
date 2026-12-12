@@ -46,6 +46,7 @@ import {
 } from '../features/giveaways.js';
 import { levelSummary } from '../features/levels.js';
 import { postPromotionPanel, weekKey } from '../features/points.js';
+import { backfillDefaultRole, giveAllRoles, roleAssignable } from '../features/member-role.js';
 import { aiProviderLabels, aiReady, clearHistory, runAssistant } from '../features/ai.js';
 import { postVouchPanel } from '../features/vouches.js';
 import { postSuggestionPanel } from '../features/suggestions.js';
@@ -173,9 +174,14 @@ function seedDemoProgress() {
 function seedDemo() {
   ensureGuild(DEMO.guild.id);
   seedDemoProgress();
+  const current = getSettings(DEMO.guild.id);
+  if (!current.memberRoleId) {
+    saveSettings(DEMO.guild.id, { ...current, memberRoleId: DEMO.roles.members });
+  }
   if (getMeta('demo_seeded') === '1') return;
   const settings = getSettings(DEMO.guild.id);
   settings.staffRoleId = DEMO.roles.staff;
+  settings.memberRoleId = DEMO.roles.members;
   settings.logChannelId = DEMO.channels.log;
   settings.tickets.enabled = true;
   settings.tickets.panelChannelId = DEMO.channels.tickets;
@@ -798,6 +804,66 @@ export function createApp() {
     })
   );
 
+  app.post(
+    '/api/guilds/:id/roles/backfill',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      const settings = getSettings(req.params.id);
+      if (!settings.memberRoleId) return res.status(400).json({ error: 'Pick a default role first.' });
+      if (req.session.demo) {
+        const role = demoMeta().roles.find((entry) => entry.id === settings.memberRoleId);
+        return res.json({ ok: true, demo: true, role: role?.name || 'Member', added: 124, checked: 128 });
+      }
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      let result;
+      try {
+        result = await backfillDefaultRole(guild, { includeBots: settings.roles.includeBots });
+      } catch (error) {
+        return res.status(400).json({ error: error.message });
+      }
+      addAudit({
+        guildId: req.params.id,
+        kind: 'role-update',
+        actorId: req.session.user.id,
+        summary: `Default role @${result.role} given to ${result.added} members`
+      });
+      res.json({ ok: true, ...result });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/roles/give-all',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      const userId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
+      if (!/^\d{16,22}$/.test(userId)) return res.status(400).json({ error: 'Enter a valid Discord user ID.' });
+      if (req.session.demo) {
+        return res.json({ ok: true, demo: true, user: 'functs_tester', userId, added: 4 });
+      }
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      let result;
+      try {
+        result = await giveAllRoles(guild, userId);
+      } catch (error) {
+        return res.status(400).json({ error: error.message });
+      }
+      addAudit({
+        guildId: req.params.id,
+        kind: 'role-update',
+        actorId: req.session.user.id,
+        targetId: userId,
+        summary: `Gave ${result.added} roles to <@${userId}>`
+      });
+      res.json({ ok: true, ...result });
+    })
+  );
+
   app.patch(
     '/api/guilds/:id/settings',
     requireAuth,
@@ -822,6 +888,7 @@ export function createApp() {
         'levels',
         'points',
         'ai',
+        'roles',
         'general'
       ];
       if (!allowed.includes(section)) return res.status(400).json({ error: 'Unknown settings section.' });
@@ -830,8 +897,49 @@ export function createApp() {
       if (section === 'general') {
         settings = patchSettings(req.params.id, 'staffRoleId', value?.staffRoleId);
         settings = patchSettings(req.params.id, 'logChannelId', value?.logChannelId);
+      } else if (section === 'roles') {
+        settings = patchSettings(req.params.id, 'memberRoleId', value?.defaultRoleId);
+        settings = patchSettings(req.params.id, 'roles', { includeBots: Boolean(value?.includeBots) });
       } else {
         settings = patchSettings(req.params.id, section, value);
+      }
+
+      let backfilled = null;
+      if (section === 'roles' && settings.memberRoleId) {
+        if (req.session.demo) {
+          const role = demoMeta().roles.find((entry) => entry.id === settings.memberRoleId);
+          backfilled = { demo: true, role: role?.name || 'Member', added: 124, checked: 128 };
+          addAudit({
+            guildId: req.params.id,
+            kind: 'role-update',
+            actorId: req.session.user.id,
+            summary: `Default role @${backfilled.role} given to ${backfilled.added} members`
+          });
+        } else {
+          const client = getClient();
+          const guild = client?.isReady() ? client.guilds.cache.get(req.params.id) : null;
+          const role = guild?.roles.cache.get(settings.memberRoleId);
+          if (!guild) {
+            backfilled = { error: 'Functs Bot is not connected yet. The role will be given on join once it is online.' };
+          } else if (!role) {
+            backfilled = { error: 'That role no longer exists in this server.' };
+          } else if (!roleAssignable(guild, role)) {
+            backfilled = { error: `Move @${role.name} below Functs Bot's highest role, then try again.` };
+          } else {
+            const actorId = req.session.user.id;
+            backfilled = { role: role.name, started: true };
+            backfillDefaultRole(guild, { includeBots: settings.roles.includeBots })
+              .then((result) =>
+                addAudit({
+                  guildId: req.params.id,
+                  kind: 'role-update',
+                  actorId,
+                  summary: `Default role @${result.role} given to ${result.added} members`
+                })
+              )
+              .catch((error) => console.warn('[dashboard] default role backfill:', error.message));
+          }
+        }
       }
 
       let synced = false;
@@ -849,7 +957,7 @@ export function createApp() {
         const guild = client?.isReady() ? client.guilds.cache.get(req.params.id) : null;
         if (guild) scheduleSettingsBackup(guild);
       }
-      res.json({ ok: true, settings, synced });
+      res.json({ ok: true, settings, synced, backfilled });
     })
   );
 

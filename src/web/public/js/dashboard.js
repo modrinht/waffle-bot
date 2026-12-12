@@ -1476,6 +1476,60 @@ function leaderRows(rows, score, emptyText) {
     .join('');
 }
 
+function rolesView() {
+  const saved = state.settings.memberRoleId || '';
+  const role = metaRoles().find((entry) => entry.id === saved);
+  const totalRoles = metaRoles().length;
+  return `${head(
+    'Roles',
+    'Give every member a default role automatically, or hand one member every role in the server.',
+    saveButton('roles', 'Save & apply')
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Default member role</h3><span class="hint">On join + everyone already here</span></div>
+        <div class="field">
+          <label>Role to give</label>
+          <select data-path="memberRoleId">${roleOptions(saved, 'No default role')}</select>
+          <span class="help">New members get this role the moment they join. Saving also gives it to everyone already in the server.</span>
+        </div>
+        ${switchRow('Also give it to bots', 'Bots that join the server get the default role too.', 'roles.includeBots')}
+        <div class="foot-actions">
+          ${saveButton('roles', 'Save & apply to everyone')}
+          <button type="button" class="btn btn-ghost" data-action="role-backfill">Give it to everyone now</button>
+        </div>
+        <span class="help">${role ? `Current default: <code>@${esc(role.name)}</code>.` : 'No default role picked yet.'} The role is also re-applied whenever someone joins.</span>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Give every role</h3><span class="hint">One member</span></div>
+        <div class="card-sub">Paste a Discord user ID to grant every assignable role in this server at once.</div>
+        <div class="field">
+          <label>User ID</label>
+          <input type="text" id="give-all-user" inputmode="numeric" maxlength="22" placeholder="e.g. 276060004353605632" autocomplete="off">
+          <span class="help">Roles above Functs Bot's own role, bot-managed roles and @everyone are skipped. This grants a lot of access — double-check the ID.</span>
+        </div>
+        <div class="foot-actions">
+          <button type="button" class="btn btn-primary" data-action="role-give-all">Give every role</button>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>How it works</h3><span class="hint">${totalRoles} role${totalRoles === 1 ? '' : 's'} in this server</span></div>
+        <div class="card-sub">Default member role</div>
+        <span class="help">1. Pick the role above and hit Save.<br>2. Everyone already in the server receives it.<br>3. Everyone who joins later receives it automatically.</span>
+        <div class="card-sub" style="margin-top:14px">Bots</div>
+        <span class="help">Bots are skipped by default. Turn on "Also give it to bots" if you want them included too.</span>
+        <div class="card-sub" style="margin-top:14px">Give every role</div>
+        <span class="help">Grants all roles the bot is allowed to assign. The action is written to the audit log with the user ID.</span>
+      </div>
+    </div>
+  </div>`;
+}
+
 function levelsView() {
   const l = state.settings.levels;
   const rows = state.data?.levels || [];
@@ -2209,6 +2263,7 @@ function messagesPreview() {
 const TABS = {
   overview: { label: 'Overview', icon: 'home', group: 'General', view: overviewView },
   tickets: { label: 'Tickets', icon: 'ticket', section: 'tickets', view: ticketsView, preview: ticketsPreview },
+  roles: { label: 'Roles', icon: 'users', section: 'roles', view: rolesView },
   welcome: { label: 'Welcome', icon: 'smile', section: 'welcome', view: welcomeView, preview: welcomePreview },
   giveaways: { label: 'Giveaways', icon: 'gift', section: 'giveaways', view: giveawaysView, preview: giveawayPreview },
   vouches: { label: 'Vouches', icon: 'heart', section: 'vouches', view: vouchesView, preview: vouchesPreview },
@@ -2231,7 +2286,7 @@ const TABS = {
 
 const NAV_GROUPS = [
   { label: 'General', tabs: ['overview'] },
-  { label: 'Engagement', tabs: ['tickets', 'prefix', 'levels', 'welcome', 'giveaways', 'vouches', 'suggestions', 'notifier', 'donutstats', 'sticky'] },
+  { label: 'Engagement', tabs: ['tickets', 'roles', 'prefix', 'levels', 'welcome', 'giveaways', 'vouches', 'suggestions', 'notifier', 'donutstats', 'sticky'] },
   { label: 'Moderation', tabs: ['moderation', 'logs', 'honeypot'] },
   { label: 'Staff', tabs: ['staff', 'points', 'assistant'] },
   { label: 'Messaging', tabs: ['messages'] },
@@ -2512,9 +2567,11 @@ async function refreshLight() {
 async function saveSection(section, { silent = false } = {}) {
   const value = section === 'general'
     ? { staffRoleId: state.settings.staffRoleId, logChannelId: state.settings.logChannelId }
-    : section === 'stickies'
-      ? state.settings.stickies
-      : state.settings[section];
+    : section === 'roles'
+      ? { defaultRoleId: state.settings.memberRoleId, includeBots: Boolean(state.settings.roles?.includeBots) }
+      : section === 'stickies'
+        ? state.settings.stickies
+        : state.settings[section];
 
   const result = await api(`/api/guilds/${state.guildId}/settings`, {
     method: 'PATCH',
@@ -2524,7 +2581,18 @@ async function saveSection(section, { silent = false } = {}) {
   state.data.settings = result.settings;
   if (!silent) {
     render();
-    toast(section === 'stickies' && result.synced ? 'Saved — sticky posted.' : 'Settings saved.');
+    const bf = result.backfilled;
+    if (section === 'roles' && bf?.error) {
+      toast(`Saved — but the role was not applied: ${bf.error}`, 'error');
+    } else if (section === 'roles' && bf?.started) {
+      toast(`Saved — giving @${bf.role} to everyone in the background.`);
+    } else if (section === 'roles' && bf) {
+      toast(`${bf.demo ? 'Saved (demo)' : 'Saved'} — @${bf.role} given to ${bf.added} member${bf.added === 1 ? '' : 's'}.`);
+    } else if (section === 'roles' && !state.settings.memberRoleId) {
+      toast('Saved — default role cleared.');
+    } else {
+      toast(section === 'stickies' && result.synced ? 'Saved — sticky posted.' : 'Settings saved.');
+    }
   }
   return result;
 }
@@ -2583,6 +2651,27 @@ async function repairSetup() {
     ? `, ${result.channelsCreated.length} channel${result.channelsCreated.length === 1 ? '' : 's'} created`
     : '';
   toast(`Setup repaired — role ${result.roleCreated ? 'created' : 'ok'}, ${result.emojiUploaded} emojis uploaded${channels}.`);
+}
+
+async function runRoleBackfill() {
+  if (!state.settings.memberRoleId) throw new Error('Pick a default role and save it first.');
+  const result = await api(`/api/guilds/${state.guildId}/roles/backfill`, { method: 'POST' });
+  toast(
+    `${result.demo ? 'Demo' : 'Done'} — @${result.role} given to ${result.added} member${result.added === 1 ? '' : 's'}${result.checked ? ` (${result.checked} checked)` : ''}.`
+  );
+}
+
+async function giveAllRolesToUser() {
+  const input = $('give-all-user');
+  const userId = (input?.value || '').trim();
+  if (!/^\d{16,22}$/.test(userId)) throw new Error('Enter a valid Discord user ID (17–20 digits).');
+  if (!window.confirm(`Give every assignable role in this server to user ID ${userId}?`)) return;
+  const result = await api(`/api/guilds/${state.guildId}/roles/give-all`, {
+    method: 'POST',
+    body: JSON.stringify({ userId })
+  });
+  if (input) input.value = '';
+  toast(`${result.demo ? 'Demo' : 'Done'} — ${result.added} role${result.added === 1 ? '' : 's'} given to ${result.user || userId}.`);
 }
 
 async function deleteReactionPanel(messageId) {
@@ -2847,6 +2936,12 @@ document.addEventListener('click', async (event) => {
         break;
       case 'repair':
         await repairSetup();
+        break;
+      case 'role-backfill':
+        await runRoleBackfill();
+        break;
+      case 'role-give-all':
+        await giveAllRolesToUser();
         break;
       case 'refresh-data':
         await refreshLight();

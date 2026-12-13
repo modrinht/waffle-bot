@@ -249,7 +249,7 @@ export function defaultSettings() {
         emoji: 'functs_ticket'
       },
       types: [
-        defaultTicketType('general', 'General Support', 'Get help from the Functs team.', 'functs_lifebuoy', [
+        defaultTicketType('general', 'General Support', 'Get help from the Polar team.', 'functs_lifebuoy', [
           q('q1', 'Subject', 'Short summary'),
           q('q2', 'Details', 'What happened and what you need', 'paragraph', true, 10),
           q('q3', 'Proof or links', 'Screenshots, links, anything useful', 'paragraph', false, 0)

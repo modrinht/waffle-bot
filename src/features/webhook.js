@@ -12,7 +12,7 @@ function buildEmbeds(guild, embed) {
   const builder = new EmbedBuilder().setColor(hexToInt(embed.color));
   if (title) builder.setTitle(title);
   if (description) builder.setDescription(description);
-  builder.setFooter({ text: 'Functs Bot' }).setTimestamp();
+  builder.setFooter({ text: 'Polar Bot' }).setTimestamp();
   return [builder];
 }
 
@@ -30,8 +30,8 @@ export async function sendBroadcast(client, guild, payload = {}) {
 
   const me = guild.members.me;
   const permissions = channel.permissionsFor(me);
-  if (!permissions?.has('SendMessages')) throw new Error('Functs Bot cannot send messages in that channel.');
-  if (embeds.length && !permissions.has('EmbedLinks')) throw new Error('Functs Bot cannot embed links in that channel.');
+  if (!permissions?.has('SendMessages')) throw new Error('Polar Bot cannot send messages in that channel.');
+  if (embeds.length && !permissions.has('EmbedLinks')) throw new Error('Polar Bot cannot embed links in that channel.');
 
   const wantsIdentity = Boolean(username) || /^https?:\/\//i.test(avatarUrl);
   let message = null;
@@ -42,11 +42,11 @@ export async function sendBroadcast(client, guild, payload = {}) {
       const hooks = await channel.fetchWebhooks();
       let hook =
         hooks.find((item) => item.owner?.id === client.user.id) ||
-        hooks.find((item) => item.name === 'Functs Bot');
-      if (!hook) hook = await channel.createWebhook({ name: 'Functs Bot', reason: 'Functs Bot messages' });
+        hooks.find((item) => item.name === 'Polar Bot');
+      if (!hook) hook = await channel.createWebhook({ name: 'Polar Bot', reason: 'Polar Bot messages' });
       message = await hook.send({
         content: content ? truncate(content, 2000) : undefined,
-        username: username ? truncate(username, 80) : 'Functs Bot',
+        username: username ? truncate(username, 80) : 'Polar Bot',
         avatarURL: /^https?:\/\//i.test(avatarUrl) ? avatarUrl : undefined,
         embeds,
         allowedMentions: { parse: ['users', 'roles'] }

@@ -192,14 +192,14 @@ async function handleSwear(message, member, settings, hit) {
   let color = LOG_COLORS.accent;
   if (escalation?.action === 'ban') {
     const banned = await member
-      .ban({ reason: `Functs Bot: ${count} warnings (blocked words)` })
+      .ban({ reason: `Polar Bot: ${count} warnings (blocked words)` })
       .then(() => true)
       .catch(() => false);
     color = LOG_COLORS.red;
     outcome = banned ? 'You reached the final warning and were **permanently banned**.' : 'You reached the final warning. Staff will review this.';
   } else if (escalation?.action === 'timeout' && escalation.minutes) {
     const muted = await member
-      .timeout(escalation.minutes * 60_000, `Functs Bot: ${count} warnings (blocked words)`)
+      .timeout(escalation.minutes * 60_000, `Polar Bot: ${count} warnings (blocked words)`)
       .then(() => true)
       .catch(() => false);
     color = LOG_COLORS.red;
@@ -249,7 +249,7 @@ async function handleSpam(message, member, settings, reason) {
   let muted = false;
   if (sourceCount >= moderation.spamWarnings && sourceCount % moderation.spamWarnings === 0) {
     muted = await member
-      .timeout(moderation.spamMuteMinutes * 60_000, `Functs Bot: spam (${sourceCount} spam warnings)`)
+      .timeout(moderation.spamMuteMinutes * 60_000, `Polar Bot: spam (${sourceCount} spam warnings)`)
       .then(() => true)
       .catch(() => false);
     if (muted) {

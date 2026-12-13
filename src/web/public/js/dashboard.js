@@ -315,7 +315,7 @@ function inviteUrl(guildId) {
   return `https://discord.com/oauth2/authorize?${params.toString()}`;
 }
 
-function inviteButton(guildId, label = 'Invite Functs Bot') {
+function inviteButton(guildId, label = 'Invite Polar Bot') {
   const url = inviteUrl(guildId);
   if (!url) {
     return `<button type="button" class="btn btn-primary" disabled title="Add DISCORD_CLIENT_ID in .env first">${esc(label)}</button>`;
@@ -520,7 +520,7 @@ function previewCard(title, body, note = '', { discord = true } = {}) {
   </div>`;
 }
 
-function dcMessage(inner, { name = 'Functs Bot', avatar = '/assets/avatar.png', app = true } = {}) {
+function dcMessage(inner, { name = 'Polar Bot', avatar = '/assets/avatar.png', app = true } = {}) {
   const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   return `<div class="dc-msg">
     <img class="dc-avatar" src="${esc(avatar)}" alt="">
@@ -560,21 +560,21 @@ function overviewView() {
   const checks = [
     {
       done: Boolean(guild.botPresent),
-      title: 'Functs Bot is in the server',
+      title: 'Polar Bot is in the server',
       sub: guild.botPresent ? 'Connected and listening for members.' : 'Invite it with the button above.',
       tab: 'setup',
       cta: guild.botPresent ? 'View' : 'Fix'
     },
     {
       done: Boolean(setup.adminRole),
-      title: 'Functs Bot admin role',
+      title: 'Polar Bot admin role',
       sub: setup.adminRole ? 'The role exists with every permission.' : 'Run the one-click repair in Setup.',
       tab: 'setup',
       cta: setup.adminRole ? 'View' : 'Fix'
     },
     {
       done: emojiDone,
-      title: 'Functs emojis',
+      title: 'Polar emojis',
       sub: `${setup.emojiCount || 0} of ${EMOJI_CHOICES.length} uploaded to this server.`,
       tab: 'setup',
       cta: emojiDone ? 'View' : 'Fix'
@@ -609,15 +609,15 @@ function overviewView() {
 
   return `${head(
     `Welcome back, ${userName()}`,
-    'Everything Functs Bot does is configured right here.',
+    'Everything Polar Bot does is configured right here.',
     `${guild.botPresent ? '' : inviteButton(guild.id)}<button type="button" class="btn btn-ghost" data-action="tab" data-tab="setup">Setup</button>`
   )}
   ${demoBanner()}
   <div class="hero-card">
-    <img src="/assets/avatar.png" alt="Functs Bot">
+    <img src="/assets/avatar.png" alt="Polar Bot">
     <div style="flex:1;min-width:0">
-      <h3>${guild.botPresent ? `Functs Bot is live in ${esc(guild.name || 'your server')}` : 'Let’s finish setting up Functs Bot'}</h3>
-      <p>${guild.botPresent ? 'Tickets, giveaways, welcomes, vouches and moderation are ready. Change any detail here and save — no commands needed.' : 'Invite the bot, then use the repair button to create its admin role, upload the Functs emojis and register every command automatically.'}</p>
+      <h3>${guild.botPresent ? `Polar Bot is live in ${esc(guild.name || 'your server')}` : 'Let’s finish setting up Polar Bot'}</h3>
+      <p>${guild.botPresent ? 'Tickets, giveaways, welcomes, vouches and moderation are ready. Change any detail here and save — no commands needed.' : 'Invite the bot, then use the repair button to create its admin role, upload the Polar emojis and register every command automatically.'}</p>
     </div>
     <div class="tab-actions">
       <button type="button" class="btn btn-ghost" data-action="tab" data-tab="tickets">Edit tickets</button>
@@ -711,9 +711,9 @@ function setupView() {
   <div class="card">
     <div class="card-head"><h3>Bot status</h3><span class="hint">${guild.botPresent ? 'Connected' : 'Not in this server'}</span></div>
     <div class="status-grid">
-      ${statusItem(Boolean(guild.botPresent), 'Bot connected', guild.botPresent ? 'Functs Bot is online.' : 'Invite it to this server.')}
-      ${statusItem(Boolean(setup.adminRole), 'Functs Bot role', setup.adminRole ? 'Administrator role is ready.' : 'Created on join or with Repair.')}
-      ${statusItem(emojiCount >= EMOJI_CHOICES.length, 'Functs emojis', `${emojiCount} of ${EMOJI_CHOICES.length} uploaded.`)}
+      ${statusItem(Boolean(guild.botPresent), 'Bot connected', guild.botPresent ? 'Polar Bot is online.' : 'Invite it to this server.')}
+      ${statusItem(Boolean(setup.adminRole), 'Polar Bot role', setup.adminRole ? 'Administrator role is ready.' : 'Created on join or with Repair.')}
+      ${statusItem(emojiCount >= EMOJI_CHOICES.length, 'Polar emojis', `${emojiCount} of ${EMOJI_CHOICES.length} uploaded.`)}
       ${statusItem(Boolean(setup.commands), 'Slash commands', setup.commands ? '/giveaway and panels are ready.' : 'Register with Repair setup.')}
     </div>
     <div class="foot-actions" style="margin-top:14px">
@@ -734,7 +734,7 @@ function setupView() {
 
   <div class="card">
     <div class="card-head"><h3>24/7 hosting</h3><span class="badge badge-accent">Free</span></div>
-    <p class="card-sub" style="margin-top:0">Functs Bot has to run on a computer that stays online. Your own PC can stay off once it is on a free host. Oracle Cloud Always Free and similar free VPS plans work — the <code>README.md</code> in the bot folder has a step-by-step guide that takes about 10 minutes.</p>
+    <p class="card-sub" style="margin-top:0">Polar Bot has to run on a computer that stays online. Your own PC can stay off once it is on a free host. Oracle Cloud Always Free and similar free VPS plans work — the <code>README.md</code> in the bot folder has a step-by-step guide that takes about 10 minutes.</p>
     <div class="code-block">npm install
 npm start</div>
     <p class="card-sub" style="margin-top:12px">Keep the folder and the <code>data/</code> directory — that is where every setting and giveaway entry is stored.</p>
@@ -746,8 +746,8 @@ npm start</div>
 
   <div class="security-note">
     <strong>How login works.</strong> The dashboard uses Discord OAuth (username + the servers you can manage).
-    Functs Bot never asks for your password and never signs into your Discord account.
-    The <strong>Functs Bot</strong> role has Administrator so it can manage tickets and moderation — never give that role to a person.
+    Polar Bot never asks for your password and never signs into your Discord account.
+    The <strong>Polar Bot</strong> role has Administrator so it can manage tickets and moderation — never give that role to a person.
   </div>`;
 }
 
@@ -838,7 +838,7 @@ function ticketsView() {
                 <div class="field"><label>Name</label><input data-path="tickets.types.${index}.name" value="${esc(type.name || '')}" placeholder="General Support" maxlength="80"></div>
                 <div class="field"><label>Emoji</label>${emojiSelect(`tickets.types.${index}.emoji`, type.emoji)}</div>
               </div>
-              <div class="field"><label>Short description</label><input data-path="tickets.types.${index}.description" value="${esc(type.description || '')}" placeholder="Get help from the Functs team." maxlength="200"></div>
+              <div class="field"><label>Short description</label><input data-path="tickets.types.${index}.description" value="${esc(type.description || '')}" placeholder="Get help from the Polar team." maxlength="200"></div>
               <div class="grid-2">
                 <div class="field"><label>Category</label><select data-path="tickets.types.${index}.categoryId">${categoryOptions(type.categoryId, 'Use default')}</select></div>
                 <div class="field"><label>Staff role</label>${roleSelect(`tickets.types.${index}.staffRoleId`, type.staffRoleId, 'Use default')}</div>
@@ -1058,7 +1058,7 @@ function stickyView() {
           <h3>Channels with a sticky</h3>
           <button type="button" class="btn btn-ghost btn-small" data-action="add-sticky" ${stickies.length >= 10 ? 'disabled' : ''}>+ Add sticky</button>
         </div>
-        <div class="card-sub">Whenever someone talks in the channel, Functs Bot removes the old note and posts it again. Up to 10 channels.</div>
+        <div class="card-sub">Whenever someone talks in the channel, Polar Bot removes the old note and posts it again. Up to 10 channels.</div>
         ${cards || '<div class="empty">No sticky notes yet. Add one and pick a channel.</div>'}
         <div class="foot-actions">${saveButton('stickies')}</div>
       </div>
@@ -1078,7 +1078,7 @@ function honeypotView() {
     <div>
       <div class="card">
         <div class="card-head"><h3>Functspot channel</h3><span class="hint">Delete + punish</span></div>
-        <div class="card-sub">Leave the channel empty and Functs Bot creates <strong>🧇︱functspot</strong> with a warning panel showing the kick counter.</div>
+        <div class="card-sub">Leave the channel empty and Polar Bot creates <strong>🧇︱functspot</strong> with a warning panel showing the kick counter.</div>
         ${switchRow('Enable the Functspot', 'Any message in this channel is treated as a trap.', 'honeypot.enabled')}
         <div class="grid-2" style="margin-top:12px">
           <div class="field"><label>Functspot channel</label>${channelSelect('honeypot.channelId', state.settings.honeypot.channelId, { noneLabel: 'Auto-create 🧇︱functspot' })}</div>
@@ -1093,7 +1093,7 @@ function honeypotView() {
         ${inputField('Timeout length (minutes)', 'honeypot.timeoutMinutes', { type: 'number', placeholder: '1440', help: '1440 = 24 hours. Used only with the Timeout action.' })}
         <div class="foot-actions">${saveButton('honeypot')}</div>
       </div>
-      <div class="security-note">The panel warns "DO NOT SEND MESSAGES IN THIS CHANNEL" and counts every kick. Functs Bot stays quiet in the channel so trolls do not notice the trap.</div>
+      <div class="security-note">The panel warns "DO NOT SEND MESSAGES IN THIS CHANNEL" and counts every kick. Polar Bot stays quiet in the channel so trolls do not notice the trap.</div>
     </div>
     <aside class="preview" id="preview"></aside>
   </div>`;
@@ -1110,7 +1110,7 @@ function donutstatsView() {
     <div>
       <div class="card">
         <div class="card-head"><h3>DonutStats channel</h3><span class="hint">1 minute slowmode</span></div>
-        <div class="card-sub">Only <strong>/donutstats player:&lt;name&gt;</strong> works in this channel. Normal messages and images are deleted automatically. Leave the channel empty and Functs Bot creates <strong>📊︱donutstats</strong> with the right permissions.</div>
+        <div class="card-sub">Only <strong>/donutstats player:&lt;name&gt;</strong> works in this channel. Normal messages and images are deleted automatically. Leave the channel empty and Polar Bot creates <strong>📊︱donutstats</strong> with the right permissions.</div>
         ${switchRow('Enable DonutStats', 'Members can search stats in the channel.', 'donutstats.enabled')}
         <div class="field" style="margin-top:12px"><label>DonutStats channel</label>${channelSelect('donutstats.channelId', state.settings.donutstats.channelId, { noneLabel: 'Auto-create 📊︱donutstats' })}</div>
         <div class="foot-actions">${saveButton('donutstats')}</div>
@@ -1473,7 +1473,7 @@ const LEVEL_TIERS_UI = [
   ['☄️', 400, 'Cosmic'],
   ['🌠', 500, 'Starborn'],
   ['🔱', 750, 'Ascended'],
-  ['🧇', 1000, 'Functs God']
+  ['🧇', 1000, 'Polar God']
 ];
 
 function leaderRows(rows, score, emptyText) {
@@ -1523,7 +1523,7 @@ function rolesView() {
         <div class="field">
           <label>User ID</label>
           <input type="text" id="give-all-user" inputmode="numeric" maxlength="22" placeholder="e.g. 276060004353605632" autocomplete="off">
-          <span class="help">Roles above Functs Bot's own role, bot-managed roles and @everyone are skipped. This grants a lot of access — double-check the ID.</span>
+          <span class="help">Roles above Polar Bot's own role, bot-managed roles and @everyone are skipped. This grants a lot of access — double-check the ID.</span>
         </div>
         <div class="foot-actions">
           <button type="button" class="btn btn-primary" data-action="role-give-all">Give every role</button>
@@ -1718,7 +1718,7 @@ function assistantView() {
     <div>
       <div class="card">
         <div class="card-head"><h3>Discord channels</h3><span class="badge ${ready ? 'badge-green' : 'badge-red'}">${esc(providerBadge)}</span></div>
-        <div class="card-sub">In these channels every staff message goes to the assistant. Anywhere else, mention it, reply to it, or start a message with <b>Functs</b>. Staff get every action; members can chat and look things up only.</div>
+        <div class="card-sub">In these channels every staff message goes to the assistant. Anywhere else, mention it, reply to it, or start a message with <b>Polar</b>. Staff get every action; members can chat and look things up only.</div>
         <div class="grid-3">
           ${[0, 1, 2].map((index) => `<div class="field"><label>Channel ${index + 1}</label>${channelSelect(`ai.channelIds.${index}`, a.channelIds?.[index] || '', { noneLabel: 'Not set' })}</div>`).join('')}
         </div>
@@ -1727,7 +1727,7 @@ function assistantView() {
       </div>
       <div class="card">
         <div class="card-head"><h3>Reaction roles</h3><span class="hint">${panels.length} panel${panels.length === 1 ? '' : 's'}</span></div>
-        <div class="card-sub">Ask the assistant to make one: “Functs post a reaction-role panel with buttons for 🎮 Gamer and 🎨 Artist”. Members click to add or remove their role.</div>
+        <div class="card-sub">Ask the assistant to make one: “Polar post a reaction-role panel with buttons for 🎮 Gamer and 🎨 Artist”. Members click to add or remove their role.</div>
         ${panels.length ? `<div class="row-list">${panelRows}</div>` : '<div class="empty">No panels yet. Ask the assistant in Discord or in the web chat below.</div>'}
       </div>
       <div class="card">
@@ -1755,7 +1755,7 @@ function assistantView() {
         </ul>
         <span class="help">On Render: service → Environment → add both keys, then Manual Deploy. Locally: add them to <code>.env</code> and restart.</span>
       </div>
-      <div class="security-note">The assistant can create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge up to 100 messages, create invites, post reaction-role panels with buttons or emoji, add reactions and run polls. It refuses the server owner, Functs Bot itself and members ranked at or above the bot (or above you).</div>
+      <div class="security-note">The assistant can create, edit and delete channels and roles, give or remove roles, mute, jail, kick, ban and unban members, change nicknames, send messages, purge up to 100 messages, create invites, post reaction-role panels with buttons or emoji, add reactions and run polls. It refuses the server owner, Polar Bot itself and members ranked at or above the bot (or above you).</div>
     </aside>
   </div>`;
 }
@@ -1941,7 +1941,7 @@ function messagesView() {
   const message = state.message;
   return `${head(
     'Messages',
-    'Send announcements as Functs Bot or with a custom webhook name and avatar.',
+    'Send announcements as Polar Bot or with a custom webhook name and avatar.',
     '<span class="badge badge-blue">Webhook</span>'
   )}
   ${demoBanner()}
@@ -1964,10 +1964,10 @@ function messagesView() {
           ${messageColorField()}
         ` : ''}
         <div class="grid-2">
-          <div class="field"><label>Webhook name</label><input type="text" data-message="username" value="${esc(message.username)}" maxlength="80" placeholder="Functs Bot"></div>
+          <div class="field"><label>Webhook name</label><input type="text" data-message="username" value="${esc(message.username)}" maxlength="80" placeholder="Polar Bot"></div>
           <div class="field"><label>Webhook avatar URL</label><input type="text" data-message="avatarUrl" value="${esc(message.avatarUrl)}" maxlength="400" placeholder="https://..."></div>
         </div>
-        <span class="help" style="display:block;font-size:11.5px;color:var(--muted-2);line-height:1.45">Leave the name and avatar empty to send as Functs Bot. A custom identity uses a Discord webhook and needs Manage Webhooks.</span>
+        <span class="help" style="display:block;font-size:11.5px;color:var(--muted-2);line-height:1.45">Leave the name and avatar empty to send as Polar Bot. A custom identity uses a Discord webhook and needs Manage Webhooks.</span>
         <div class="foot-actions" style="margin-top:12px">
           <button type="button" class="btn btn-primary" data-action="send-message">Send message</button>
         </div>
@@ -2209,7 +2209,7 @@ function stickyPreview() {
     'Sticky note',
     `<div class="dc-channel-head"><span class="hash">#</span>${esc(channel)}</div>
     <div class="dc-sticky">${md(content)}</div>`,
-    'Functs Bot keeps this note at the bottom of the channel with a "Stickied Message:" heading.'
+    'Polar Bot keeps this note at the bottom of the channel with a "Stickied Message:" heading.'
   );
 }
 
@@ -2247,7 +2247,7 @@ function donutStatsPreview() {
 function messagesPreview() {
   const message = state.message;
   const customIdentity = Boolean(message.username.trim() || message.avatarUrl.trim());
-  const name = message.username.trim() || 'Functs Bot';
+  const name = message.username.trim() || 'Polar Bot';
   const avatar = /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//i.test(message.avatarUrl.trim())
     ? message.avatarUrl.trim()
     : '/assets/avatar.png';
@@ -2258,7 +2258,7 @@ function messagesPreview() {
     parts.push(`${embedOpen(message.color)}
       ${message.title.trim() ? `<div class="dc-embed-title">${esc(message.title)}</div>` : ''}
       ${message.description.trim() ? `<div class="dc-embed-desc">${md(message.description)}</div>` : ''}
-      <div class="dc-footer">Functs Bot</div>
+      <div class="dc-footer">Polar Bot</div>
     </div>`);
   }
   if (!parts.length) parts.push('<div class="dc-text muted">Your message preview appears here.</div>');
@@ -2266,7 +2266,7 @@ function messagesPreview() {
   return previewCard(
     'Message preview',
     dcMessage(parts.join(''), { name, avatar, app: !customIdentity }),
-    customIdentity ? 'Custom identity uses a Discord webhook (needs Manage Webhooks).' : 'Sent as Functs Bot.'
+    customIdentity ? 'Custom identity uses a Discord webhook (needs Manage Webhooks).' : 'Sent as Polar Bot.'
   );
 }
 
@@ -2325,7 +2325,7 @@ function renderSidebar() {
   }).join('');
 
   $('sidebar').innerHTML = `
-    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Functs Bot</span></a>
+    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Polar Bot</span></a>
     <button type="button" class="server-switch" data-action="pick-guild">
       <span class="avatar">${guildAvatar(guild)}</span>
       <span class="name">${esc(guild?.name || 'Choose a server')}</span>
@@ -2349,7 +2349,7 @@ function renderSidebar() {
 function renderTopbar() {
   const guild = currentGuild();
   if (!guild || state.picker) {
-    $('topbar').innerHTML = `<div class="guild"><h1>Choose a server</h1></div><div class="topbar-spacer"></div><span class="badge badge-accent">Functs Bot</span>`;
+    $('topbar').innerHTML = `<div class="guild"><h1>Choose a server</h1></div><div class="topbar-spacer"></div><span class="badge badge-accent">Polar Bot</span>`;
     return;
   }
   const section = TABS[state.tab]?.section;
@@ -2416,7 +2416,7 @@ function renderPicker() {
           <div class="gicon">${guildAvatar(guild)}</div>
           <div style="min-width:0;flex:1">
             <h3>${esc(guild.name)}</h3>
-            <div class="small muted" style="margin-top:3px">${connected ? 'Functs Bot is in this server' : 'Functs Bot has not joined yet'}</div>
+            <div class="small muted" style="margin-top:3px">${connected ? 'Polar Bot is in this server' : 'Polar Bot has not joined yet'}</div>
           </div>
         </div>
         <div class="tab-actions">
@@ -2436,16 +2436,16 @@ function renderPicker() {
     .join('');
 
   const addCard = `<div class="invite-card">
-    <div>Want Functs Bot in another server?</div>
+    <div>Want Polar Bot in another server?</div>
     ${inviteUrl('') ? `<a class="btn btn-ghost" href="${esc(inviteUrl(''))}" target="_blank" rel="noreferrer">Add to a new server</a>` : '<span class="small">Add DISCORD_CLIENT_ID in .env first.</span>'}
   </div>`;
 
   $('content').innerHTML = `<div class="picker">
     <div class="picker-head">
-      <h2>${guilds.length ? 'Choose a server' : 'Add Functs Bot to a server'}</h2>
+      <h2>${guilds.length ? 'Choose a server' : 'Add Polar Bot to a server'}</h2>
       <p>${guilds.length
         ? 'You only see servers where you have Manage Server. Pick one to open its dashboard.'
-        : 'You do not manage any servers yet. Invite Functs Bot to a new server to get started.'}</p>
+        : 'You do not manage any servers yet. Invite Polar Bot to a new server to get started.'}</p>
       <div class="tab-actions" style="justify-content:center;margin-top:14px">
         <button type="button" class="btn btn-ghost btn-small" data-action="refresh-guilds">Refresh list</button>
         <a class="btn btn-ghost btn-small" href="${esc(state.config?.supportServer || SUPPORT_FALLBACK)}" target="_blank" rel="noreferrer">Support server</a>
@@ -2463,17 +2463,17 @@ function renderPicker() {
 function renderLogin(message) {
   const support = state.config?.supportServer || SUPPORT_FALLBACK;
   $('sidebar').innerHTML = `
-    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Functs Bot</span></a>
+    <a class="brand" href="/"><img src="/assets/avatar.png" alt=""><span>Polar Bot</span></a>
     <div style="padding:12px"><a class="btn btn-ghost btn-small" href="/">Back to website</a></div>`;
   $('topbar').innerHTML = '<div class="guild"><h1>Sign in</h1></div>';
   $('content').innerHTML = `<div class="picker">
     <div class="picker-head">
-      <h2>Sign in to Functs Bot</h2>
+      <h2>Sign in to Polar Bot</h2>
       <p>${esc(message || 'Log in with Discord to choose a server and configure everything.')}</p>
     </div>
     <div class="card" style="max-width:440px;margin:0 auto;text-align:center">
       <img src="/assets/avatar.png" alt="" style="width:76px;height:76px;border-radius:50%;box-shadow:0 0 0 3px rgba(245,166,35,.3);margin-bottom:14px">
-      <p class="muted small" style="margin-bottom:16px">Functs Bot only sees your username and the servers you can manage. It never asks for your password.</p>
+      <p class="muted small" style="margin-bottom:16px">Polar Bot only sees your username and the servers you can manage. It never asks for your password.</p>
       <a class="btn btn-primary" href="/auth/login">Sign in with Discord</a>
       <p class="small muted" style="margin-top:16px">Need help? <a class="mini-link" href="${esc(support)}" target="_blank" rel="noreferrer">Join the support server</a></p>
     </div>
@@ -3204,7 +3204,7 @@ async function boot() {
       render();
     }
   } catch (error) {
-    renderLogin('Could not reach the Functs Bot server. Check that it is running and refresh.');
+    renderLogin('Could not reach the Polar Bot server. Check that it is running and refresh.');
   }
 }
 

@@ -1,4 +1,4 @@
-/* Functs Bot — landing system demos. Each tile opens a sheet that replays a
+/* Polar Bot — landing system demos. Each tile opens a sheet that replays a
    short Discord scene with the same timing rules Discord panels use. Scenes
    can pause and wait for a click on a real control, and switch channels so
    every scene stays in the channel it belongs to. */
@@ -14,7 +14,7 @@
   const icon = (name, big = false) =>
     `<img class="dc-emoji${big ? ' big' : ''}" src="/assets/emojis/${name}.png" alt="" />`;
 
-  const msg = ({ text = '', embed = '', buttons = '', extra = '', name = 'Functs Bot', app = true }) => `
+  const msg = ({ text = '', embed = '', buttons = '', extra = '', name = 'Polar Bot', app = true }) => `
     <div class="dc-msg">
       ${app ? '<img class="dc-avatar" src="/assets/avatar.png" alt="" />' : `<span class="dc-avatar dc-avatar-user">${esc(name.slice(0, 1))}</span>`}
       <div class="dc-content">

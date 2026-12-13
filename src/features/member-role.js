@@ -2,7 +2,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { getSettings, saveSettings } from '../core/db.js';
 
 const plainName = (name) => String(name || '').replace(/[^\p{L}]/gu, '').toLowerCase();
-const MEMBER_ROLE_REASON = 'Functs Bot member role';
+const MEMBER_ROLE_REASON = 'Polar Bot member role';
 
 export function findMemberRole(guild, settings = getSettings(guild.id)) {
   if (settings.memberRoleId) {
@@ -34,7 +34,7 @@ export async function ensureMemberRole(guild) {
       hoist: false,
       mentionable: false,
       permissions: [],
-      reason: 'Functs Bot auto member role'
+      reason: 'Polar Bot auto member role'
     })
     .catch(() => null);
   if (!role) return null;
@@ -69,7 +69,7 @@ export async function backfillDefaultRole(guild, { includeBots = false } = {}) {
   if (!role) throw new Error('Pick a default role first.');
   if (role.managed) throw new Error('That role is managed by an integration and cannot be assigned.');
   if (!roleAssignable(guild, role)) {
-    throw new Error(`Move @${role.name} below Functs Bot's highest role, then try again.`);
+    throw new Error(`Move @${role.name} below Polar Bot's highest role, then try again.`);
   }
 
   const members = await guild.members.fetch();
@@ -79,7 +79,7 @@ export async function backfillDefaultRole(guild, { includeBots = false } = {}) {
     checked += 1;
     if (member.user?.bot && !includeBots) continue;
     if (member.roles.cache.has(role.id)) continue;
-    const ok = await member.roles.add(role, 'Functs Bot default role backfill').then(() => true).catch(() => false);
+    const ok = await member.roles.add(role, 'Polar Bot default role backfill').then(() => true).catch(() => false);
     if (ok) added += 1;
   }
   return { role: role.name, roleId: role.id, added, checked, includeBots: Boolean(includeBots) };
@@ -88,7 +88,7 @@ export async function backfillDefaultRole(guild, { includeBots = false } = {}) {
 export async function giveAllRoles(guild, userId) {
   const me = guild.members.me;
   if (!me?.permissions?.has(PermissionFlagsBits.ManageRoles)) {
-    throw new Error('Functs Bot needs the Manage Roles permission.');
+    throw new Error('Polar Bot needs the Manage Roles permission.');
   }
   const member = await guild.members.fetch(userId).catch(() => null);
   if (!member) throw new Error('That user ID is not a member of this server.');
@@ -98,6 +98,6 @@ export async function giveAllRoles(guild, userId) {
   );
   if (!roles.length) return { added: 0, user: member.user?.username || userId, userId };
 
-  await member.roles.add(roles, 'Functs Bot give every role');
+  await member.roles.add(roles, 'Polar Bot give every role');
   return { added: roles.length, user: member.user?.username || userId, userId };
 }

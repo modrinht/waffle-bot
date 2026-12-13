@@ -45,7 +45,7 @@ export const prefixes = ['gw:'];
 function hostName(client, giveaway) {
   const guild = client.guilds.cache.get(giveaway.guild_id);
   const member = guild?.members.cache.get(giveaway.host_id);
-  return member?.displayName || member?.user?.username || 'Functs Bot';
+  return member?.displayName || member?.user?.username || 'Polar Bot';
 }
 
 function buildEmbed(client, giveaway, options = {}) {
@@ -341,10 +341,15 @@ export async function handleButton(interaction) {
     const settings = getSettings(guild.id);
     try {
       let category = guild.channels.cache.find(
-        (channel) => channel.type === ChannelType.GuildCategory && channel.name === 'Functs Claims'
+        (channel) =>
+          channel.type === ChannelType.GuildCategory &&
+          ['Polar Claims', 'Functs Claims'].includes(channel.name)
       );
+      if (category && category.name !== 'Polar Claims') {
+        await category.setName('Polar Claims').catch(() => null);
+      }
       if (!category) {
-        category = await guild.channels.create({ name: 'Functs Claims', type: ChannelType.GuildCategory });
+        category = await guild.channels.create({ name: 'Polar Claims', type: ChannelType.GuildCategory });
       }
       const staffRoleId = settings.staffRoleId || settings.tickets.staffRoleId;
       const overwrites = [

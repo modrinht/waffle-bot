@@ -1,8 +1,8 @@
-# Functs Bot
+# Polar Bot
 
-A complete Discord ticket bot with a monochrome function avatar and a web dashboard: tickets, giveaways, welcomes, vouches, suggestions, sticky notes, honeypot, notification roles and webhook messages. Everything is configured on the website with live Discord previews; no command memorizing.
+A complete Discord ticket bot with a monochrome polar bear avatar and a web dashboard: tickets, giveaways, welcomes, vouches, suggestions, sticky notes, honeypot, notification roles and webhook messages. Everything is configured on the website with live Discord previews; no command memorizing.
 
-![Functs Bot](assets/avatar.png)
+![Polar Bot](assets/avatar.png)
 
 ## What it does
 
@@ -16,12 +16,12 @@ A complete Discord ticket bot with a monochrome function avatar and a web dashbo
 | **Sticky notes** | Pin a message to the bottom of a channel; it reposts whenever someone talks. Up to 10 channels. |
 | **Honeypot** | Trap channel: anyone who posts gets timeout/kick/ban and the message is deleted, logged to your log channel. |
 | **Notifier** | Up to 5 role buttons; members click to add or remove a ping role. |
-| **Messages** | Broadcast as Functs Bot, or with a custom webhook name and avatar, plus an embed. |
+| **Messages** | Broadcast as Polar Bot, or with a custom webhook name and avatar, plus an embed. |
 
 The bot also:
 
 - uploads its 30 monochrome functs emojis into each server it joins,
-- creates (and wears) a silver **Functs Bot** role with Administrator permissions,
+- creates (and wears) a silver **Polar Bot** role with Administrator permissions,
 - registers the slash commands per server,
 - sends a short onboarding message with the dashboard link,
 - sets its avatar and goes online.
@@ -41,7 +41,7 @@ You need two things: a Discord application (free) and somewhere to run Node.js 2
 
 ### 1. Create the Discord application
 
-1. Go to https://discord.com/developers/applications and click **New Application**. Name it **Functs Bot**.
+1. Go to https://discord.com/developers/applications and click **New Application**. Name it **Polar Bot**.
 2. **General Information**: copy the **Application ID** (this is `DISCORD_CLIENT_ID`).
 3. **OAuth2**: click **Reset Secret**, copy the **Client Secret** (`DISCORD_CLIENT_SECRET`).
 4. **OAuth2**: add a redirect URL: `PUBLIC_URL/auth/callback` (for local testing: `http://localhost:3000/auth/callback`).
@@ -122,7 +122,7 @@ and add `https://bot.example.com/auth/callback` to the Discord OAuth2 redirect U
 - This is **not a self-bot**. The bot only ever acts with its own token.
 - The dashboard only lists servers where you can manage the bot. Other people cannot open your server's settings.
 - The invite uses **Administrator** because tickets need to create and delete channels, manage roles and read messages. You can lower the bot's permissions later if you prefer, but some features will stop working.
-- Every server gets a silver **Functs Bot** role with Administrator. The bot wears it so it can always manage its channels; remove the role if you don't want it.
+- Every server gets a silver **Polar Bot** role with Administrator. The bot wears it so it can always manage its channels; remove the role if you don't want it.
 - Keep `.env` private. It is ignored by git. Never share the bot token; if it leaks, reset it in the Developer Portal.
 
 ## Limits

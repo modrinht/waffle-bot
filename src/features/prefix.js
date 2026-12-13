@@ -682,7 +682,7 @@ function prefixCommand(message, _ctx, settings) {
 function functsCommand(message, _ctx, settings) {
   const embed = new EmbedBuilder()
     .setColor(hexToInt(ACCENT))
-    .setTitle(`${renderEmoji(message.guild, 'functs_logo')} Functs Bot`)
+    .setTitle(`${renderEmoji(message.guild, 'functs_logo')} Polar Bot`)
     .setDescription(
       `Tickets, giveaways, vouches, sticky notes, moderation and more.\n\nType \`${settings.prefix.value}help\` to see every prefix command.`
     );

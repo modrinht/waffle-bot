@@ -5,7 +5,8 @@ import { scheduleSettingsBackup } from './levelbackup.js';
 import { postFunctspotPanel } from './honeypot.js';
 import { postDonutStatsPanel } from './donutstats.js';
 
-const CATEGORY_NAME = 'ƒ︱Functs Bot';
+const CATEGORY_NAME = 'ƒ︱Polar Bot';
+const LEGACY_CATEGORY_NAME = 'ƒ︱Functs Bot';
 
 const FEATURES = {
   giveaways: {
@@ -124,7 +125,7 @@ export function noteChannelDeleted(guild, channel) {
 export async function ensureFeatureChannels(guild, { force = false } = {}) {
   const me = guild.members.me;
   if (!me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
-    return { created: [], error: 'Functs Bot needs Manage Channels to create the channels.' };
+    return { created: [], error: 'Polar Bot needs Manage Channels to create the channels.' };
   }
   if (!force && getSettings(guild.id).setup?.autoChannels === false) {
     return { created: [], skipped: true };
@@ -137,8 +138,13 @@ export async function ensureFeatureChannels(guild, { force = false } = {}) {
   const created = [];
   const findCached = (predicate) => [...guild.channels.cache.values()].find(predicate);
   let category = findCached(
-    (channel) => channel.type === ChannelType.GuildCategory && channel.name === CATEGORY_NAME
+    (channel) =>
+      channel.type === ChannelType.GuildCategory &&
+      (channel.name === CATEGORY_NAME || channel.name === LEGACY_CATEGORY_NAME)
   );
+  if (category && category.name !== CATEGORY_NAME) {
+    await category.setName(CATEGORY_NAME).catch(() => null);
+  }
 
   async function ensureCategory() {
     if (category) return category;

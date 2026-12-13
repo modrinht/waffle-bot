@@ -74,7 +74,7 @@ function roleProblem(guild, role) {
 export function problemText(code) {
   switch (code) {
     case 'bot_missing_manage_roles':
-      return 'Functs Bot needs the Manage Roles permission.';
+      return 'Polar Bot needs the Manage Roles permission.';
     case 'role_not_found':
       return 'That role was deleted.';
     case 'cannot_assign_everyone':
@@ -95,16 +95,16 @@ async function setRoleState(guild, member, roleId, siblingRoleIds, unique, want)
   const has = member.roles.cache.has(role.id);
   if (want === has) return { role, changed: false };
   if (want) {
-    await member.roles.add(role, 'Functs reaction roles');
+    await member.roles.add(role, 'Polar Bot reaction roles');
     if (unique) {
       for (const siblingId of siblingRoleIds) {
         if (siblingId === role.id || !member.roles.cache.has(siblingId)) continue;
         const sibling = guild.roles.cache.get(siblingId);
-        if (sibling) await member.roles.remove(sibling, 'Functs reaction roles (one at a time)').catch(() => null);
+        if (sibling) await member.roles.remove(sibling, 'Polar Bot reaction roles (one at a time)').catch(() => null);
       }
     }
   } else {
-    await member.roles.remove(role, 'Functs reaction roles');
+    await member.roles.remove(role, 'Polar Bot reaction roles');
   }
   return { role, changed: true };
 }

@@ -72,10 +72,10 @@ const publicDir = path.join(__dirname, 'public');
 const API = 'https://discord.com/api/v10';
 
 const DEMO = {
-  user: { id: '999000000000000001', username: 'functs_tester', global_name: 'Functs Tester', avatar: null },
+  user: { id: '999000000000000001', username: 'functs_tester', global_name: 'Polar Tester', avatar: null },
   guild: {
     id: '900000000000000001',
-    name: 'Functs Test Server',
+    name: 'Polar Test Server',
     icon: null,
     owner: true,
     manageable: true,
@@ -105,7 +105,7 @@ function demoMeta() {
   const text = (id, name, extra = {}) => ({ id, name, type: 0, parentId: null, position: 0, ...extra });
   return {
     channels: [
-      { id: DEMO.channels.category, name: 'Functs Tickets', type: 4, parentId: null, position: 0 },
+      { id: DEMO.channels.category, name: 'Polar Tickets', type: 4, parentId: null, position: 0 },
       text(DEMO.channels.general, 'general', { position: 1 }),
       text(DEMO.channels.welcome, 'welcome', { position: 2 }),
       text(DEMO.channels.tickets, 'open-a-ticket', { position: 3 }),
@@ -445,7 +445,9 @@ function guildMeta(guild) {
     .map((role) => ({ id: role.id, name: role.name, color: role.hexColor, position: role.position }))
     .sort((a, b) => b.position - a.position);
   const emojis = [...guild.emojis.cache.values()].map((emoji) => emoji.name);
-  const adminRole = guild.roles.cache.some((role) => role.name === 'Functs Bot' && !role.managed);
+  const adminRole = guild.roles.cache.some(
+    (role) => (role.name === 'Polar Bot' || role.name === 'Functs Bot') && !role.managed
+  );
   return {
     channels,
     roles,
@@ -603,12 +605,12 @@ export function createApp() {
   function liveGuild(req, res) {
     const client = getClient();
     if (!client?.isReady()) {
-      res.status(400).json({ error: 'Functs Bot is not connected yet. Add your token in .env and restart.' });
+      res.status(400).json({ error: 'Polar Bot is not connected yet. Add your token in .env and restart.' });
       return null;
     }
     const guild = client.guilds.cache.get(req.params.id);
     if (!guild) {
-      res.status(400).json({ error: 'Functs Bot is not in that server yet. Invite it first.' });
+      res.status(400).json({ error: 'Polar Bot is not in that server yet. Invite it first.' });
       return null;
     }
     return guild;
@@ -943,11 +945,11 @@ export function createApp() {
           const guild = client?.isReady() ? client.guilds.cache.get(req.params.id) : null;
           const role = guild?.roles.cache.get(settings.memberRoleId);
           if (!guild) {
-            backfilled = { error: 'Functs Bot is not connected yet. The role will be given on join once it is online.' };
+            backfilled = { error: 'Polar Bot is not connected yet. The role will be given on join once it is online.' };
           } else if (!role) {
             backfilled = { error: 'That role no longer exists in this server.' };
           } else if (!roleAssignable(guild, role)) {
-            backfilled = { error: `Move @${role.name} below Functs Bot's highest role, then try again.` };
+            backfilled = { error: `Move @${role.name} below Polar Bot's highest role, then try again.` };
           } else {
             const actorId = req.session.user.id;
             backfilled = { role: role.name, started: true };

@@ -1,4 +1,4 @@
-/* Functs Bot UI sounds — tiny WebAudio synth, no audio files. */
+/* Polar Bot UI sounds — tiny WebAudio synth, no audio files. */
 (function () {
   const KEY = 'functs.sound';
   let enabled = localStorage.getItem(KEY) !== 'off';

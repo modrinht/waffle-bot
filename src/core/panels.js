@@ -182,7 +182,7 @@ export function suggestionMessagePayload(guild, settings, suggestion, votes) {
       { name: 'Votes', value: `${renderEmoji(guild, config.upEmoji) || '👍'} ${votes.up} • ${renderEmoji(guild, config.downEmoji) || '👎'} ${votes.down}`, inline: true },
       { name: 'Author', value: `<@${suggestion.user_id}>`, inline: true }
     )
-    .setFooter({ text: 'Functs Bot • Suggestions' })
+    .setFooter({ text: 'Polar Bot • Suggestions' })
     .setTimestamp(Number(suggestion.created_at) || Date.now());
 
   const up = new ButtonBuilder()
@@ -262,7 +262,7 @@ function durationLabel(ms) {
   return `${minutes}m`;
 }
 
-export function giveawayEmbed(guild, settings, giveaway, { count = 0, hostName = 'Functs Bot', ended = false, winners = [] } = {}) {
+export function giveawayEmbed(guild, settings, giveaway, { count = 0, hostName = 'Polar Bot', ended = false, winners = [] } = {}) {
   const config = settings.giveaways;
   const ends = Math.floor(Number(giveaway.ends_at) / 1000);
   if (ended) {

@@ -16,7 +16,7 @@ export async function handleButton(interaction) {
   const member = interaction.member;
   const me = interaction.guild.members.me;
   if (!me.permissions.has(PermissionsBitField.Flags.ManageRoles)) {
-    return interaction.reply({ content: 'Functs Bot needs the Manage Roles permission.', flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: 'Polar Bot needs the Manage Roles permission.', flags: MessageFlags.Ephemeral });
   }
   const role = interaction.guild.roles.cache.get(roleId);
   if (!role) {
@@ -32,9 +32,9 @@ export async function handleButton(interaction) {
   const has = member.roles.cache.has(roleId);
   try {
     if (has) {
-      await member.roles.remove(roleId, 'Functs Bot notifier');
+      await member.roles.remove(roleId, 'Polar Bot notifier');
     } else {
-      await member.roles.add(roleId, 'Functs Bot notifier');
+      await member.roles.add(roleId, 'Polar Bot notifier');
     }
   } catch (error) {
     return interaction.reply({ content: `Failed to update role: ${error.message}`, flags: MessageFlags.Ephemeral });

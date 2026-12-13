@@ -58,7 +58,7 @@ async function setupGuild(guild) {
   }
   try {
     const { created } = await ensureFunctsAdminRole(guild);
-    if (created) console.log(`[setup] created "Functs Bot" admin role in ${guild.name}`);
+    if (created) console.log(`[setup] created "Polar Bot" admin role in ${guild.name}`);
   } catch (error) {
     console.warn(`[setup] role in ${guild.name}: ${error.message}`);
   }
@@ -119,7 +119,7 @@ async function sendOnboarding(guild) {
     );
   if (!channel) return;
   const content = [
-    `## ƒ Thanks for adding Functs Bot!`,
+    `## ƒ Thanks for adding Polar Bot!`,
     '',
     'Everything is configured from the web dashboard, not with long command lists.',
     '',
@@ -136,11 +136,11 @@ async function sendOnboarding(guild) {
 
 async function setBotProfile() {
   try {
-    const version = 'functs-profile-2';
+    const version = 'polar-profile-1';
     if (getMeta('profile_version') === version) return;
-    // Static function mark as the pfp, the wordmark banner behind it.
-    if (client.user.username !== 'Functs Bot') {
-      await client.user.setUsername('Functs Bot').catch((error) => console.warn('[bot] could not rename:', error.message));
+    // Flat polar bear mark as the pfp, the wordmark banner behind it.
+    if (client.user.username !== 'Polar Bot') {
+      await client.user.setUsername('Polar Bot').catch((error) => console.warn('[bot] could not rename:', error.message));
     }
     await client.user.setAvatar(fs.readFileSync(env.avatarPath));
     await client.user
@@ -188,7 +188,7 @@ export async function startBot() {
       }
       client.user.setPresence({
         status: 'online',
-        activities: [{ name: 'Best Discord Bot | Functs Bot', type: ActivityType.Watching }]
+        activities: [{ name: 'Best Discord Bot | Polar Bot', type: ActivityType.Watching }]
       });
       for (const guild of client.guilds.cache.values()) {
         await setupGuild(guild);

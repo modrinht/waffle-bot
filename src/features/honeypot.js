@@ -89,13 +89,13 @@ export async function handleMessage(message) {
   if (member && config.action !== 'none') {
     try {
       if (config.action === 'timeout') {
-        await member.timeout(config.timeoutMinutes * 60_000, 'Functs Bot functspot');
+        await member.timeout(config.timeoutMinutes * 60_000, 'Polar Bot functspot');
         outcome = `Timed out for ${config.timeoutMinutes} minutes`;
       } else if (config.action === 'kick') {
-        await member.kick('Functs Bot functspot');
+        await member.kick('Polar Bot functspot');
         outcome = ACTION_LABEL.kick;
       } else if (config.action === 'ban') {
-        await member.ban({ reason: 'Functs Bot functspot' });
+        await member.ban({ reason: 'Polar Bot functspot' });
         outcome = ACTION_LABEL.ban;
       }
     } catch (error) {

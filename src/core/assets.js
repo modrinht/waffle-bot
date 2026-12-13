@@ -86,7 +86,7 @@ export async function uploadFunctsEmojis(guild, { delayMs = 1400 } = {}) {
         created = await guild.emojis.create({
           attachment: file,
           name,
-          reason: 'Functs Bot setup'
+          reason: 'Polar Bot setup'
         });
       } catch (error) {
         const full = /maximum|limit|slots|full/i.test(error.message || '');
@@ -113,23 +113,26 @@ export async function uploadFunctsEmojis(guild, { delayMs = 1400 } = {}) {
 async function wearRole(guild, role) {
   const me = guild.members.me;
   if (!me || me.roles.cache.has(role.id)) return;
-  await me.roles.add(role, 'Functs Bot setup').catch(() => null);
+  await me.roles.add(role, 'Polar Bot setup').catch(() => null);
 }
 
 export async function ensureFunctsAdminRole(guild) {
   if (!guild.members.me?.permissions.has(PermissionsBitField.Flags.ManageRoles)) {
-    throw new Error('Functs Bot needs the Manage Roles permission to create the role.');
+    throw new Error('Polar Bot needs the Manage Roles permission to create the role.');
   }
-  let role = guild.roles.cache.find((item) => item.name === 'Functs Bot' && !item.managed);
+  let role =
+    guild.roles.cache.find((item) => item.name === 'Polar Bot' && !item.managed) ||
+    guild.roles.cache.find((item) => item.name === 'Functs Bot' && !item.managed);
   if (role) {
+    if (role.name !== 'Polar Bot') await role.setName('Polar Bot').catch(() => null);
     await wearRole(guild, role);
     return { role, created: false };
   }
   role = await guild.roles.create({
-    name: 'Functs Bot',
+    name: 'Polar Bot',
     colors: { primaryColor: 0xc4c8ce },
     permissions: [PermissionsBitField.Flags.Administrator],
-    reason: 'Functs Bot setup'
+    reason: 'Polar Bot setup'
   });
   await wearRole(guild, role);
   return { role, created: true };

@@ -37,7 +37,7 @@ async function ensureBackupChannel(guild) {
   const existing = findBackupChannel(guild);
   if (existing) {
     if (existing.name === LEGACY_CHANNEL_NAME && guild.members.me?.permissions.has(P.ManageChannels)) {
-      await existing.setName(CHANNEL_NAME, 'Functs Bot rename').catch(() => null);
+      await existing.setName(CHANNEL_NAME, 'Polar Bot rename').catch(() => null);
     }
     return existing;
   }
@@ -63,7 +63,7 @@ async function ensureBackupChannel(guild) {
           ]
         }
       ],
-      reason: 'Functs Bot level backup'
+      reason: 'Polar Bot level backup'
     })
     .catch(() => null);
   return channel;

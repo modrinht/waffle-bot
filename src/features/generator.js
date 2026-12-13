@@ -3,8 +3,8 @@ import { getMeta, getSettings, saveSettings, setMeta } from '../core/db.js';
 import { hexToInt } from '../core/settings.js';
 
 const P = PermissionFlagsBits;
-const REASON = 'Functs Bot server generator';
-const UNDO_REASON = 'Functs Bot generator undo';
+const REASON = 'Polar Bot server generator';
+const UNDO_REASON = 'Polar Bot generator undo';
 
 const undoKey = (guildId) => `generator_undo_${guildId}`;
 const lastKey = (guildId) => `generator_last_${guildId}`;
@@ -329,7 +329,7 @@ export async function undoGeneration(guild) {
   }
   const me = guild.members.me;
   if (!me?.permissions.has(P.ManageChannels) || !me.permissions.has(P.ManageRoles)) {
-    throw new Error('Functs Bot needs the Manage Channels and Manage Roles permissions.');
+    throw new Error('Polar Bot needs the Manage Channels and Manage Roles permissions.');
   }
 
   const errors = [];
@@ -513,10 +513,10 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
   const startedAt = Date.now();
   const me = guild.members.me;
   if (!me?.permissions.has(P.ManageChannels)) {
-    throw new Error('Functs Bot needs the Manage Channels permission.');
+    throw new Error('Polar Bot needs the Manage Channels permission.');
   }
   if (!me.permissions.has(P.ManageRoles)) {
-    throw new Error('Functs Bot needs the Manage Roles permission.');
+    throw new Error('Polar Bot needs the Manage Roles permission.');
   }
 
   const doChannels = scope !== 'roles';

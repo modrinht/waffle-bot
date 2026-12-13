@@ -140,7 +140,7 @@ export async function handleModal(interaction) {
   } catch (error) {
     console.error('[tickets] create failed:', error);
     await interaction.editReply({
-      content: `Could not create the ticket: ${error.message}\nMake sure Functs Bot has **Manage Channels** and **Manage Roles**.`
+      content: `Could not create the ticket: ${error.message}\nMake sure Polar Bot has **Manage Channels** and **Manage Roles**.`
     });
   }
 }
@@ -153,11 +153,15 @@ async function resolveCategory(guild, settings, type) {
   }
   const existing = guild.channels.cache.find(
     (channel) =>
-      channel.type === ChannelType.GuildCategory && ['Functs Tickets', '🎫︱Tickets'].includes(channel.name)
+      channel.type === ChannelType.GuildCategory &&
+      ['Polar Tickets', 'Functs Tickets', '🎫︱Tickets'].includes(channel.name)
   );
-  if (existing) return existing;
+  if (existing) {
+    if (existing.name === 'Functs Tickets') await existing.setName('Polar Tickets').catch(() => null);
+    return existing;
+  }
   return guild.channels
-    .create({ name: 'Functs Tickets', type: ChannelType.GuildCategory, reason: 'Functs Bot tickets' })
+    .create({ name: 'Polar Tickets', type: ChannelType.GuildCategory, reason: 'Polar Bot tickets' })
     .catch(() => null);
 }
 
@@ -253,7 +257,7 @@ async function buildTranscript(channel) {
     const content = (message.content || '').replace(/\n/g, ' ');
     return `[${new Date(message.createdTimestamp).toISOString()}] ${message.author.tag}: ${content}${attachments}${embeds}`;
   });
-  return `Functs Bot transcript • #${channel.name} • ${new Date().toISOString()}\n\n${lines.join('\n')}`.slice(0, 7_000_000);
+  return `Polar Bot transcript • #${channel.name} • ${new Date().toISOString()}\n\n${lines.join('\n')}`.slice(0, 7_000_000);
 }
 
 async function archiveAndDelete(interaction, ticket) {
@@ -273,7 +277,7 @@ async function archiveAndDelete(interaction, ticket) {
             { name: 'Opened by', value: `<@${ticket.user_id}>`, inline: true },
             { name: 'Type', value: truncate(ticket.type_name, 100), inline: true }
           )
-          .setFooter({ text: `Functs Bot • Ticket #${ticket.id}` })
+          .setFooter({ text: `Polar Bot • Ticket #${ticket.id}` })
           .setTimestamp();
         await logChannel.send({
           embeds: [embed],

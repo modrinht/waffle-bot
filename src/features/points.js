@@ -85,7 +85,7 @@ export async function promoteMember(member, guild) {
     const next = BUILDER_CHAIN[builder.index + 1];
     const role = findAnyRole(guild, next);
     if (!role) return { ok: false, reason: `The **${next}** role does not exist. Generate the roles first.` };
-    await member.roles.add(role, 'Functs Bot promotion').catch(() => null);
+    await member.roles.add(role, 'Polar Bot promotion').catch(() => null);
     return { ok: true, from: builder.keyword, to: next };
   }
   if (staff) {
@@ -93,12 +93,12 @@ export async function promoteMember(member, guild) {
     if (!next) return { ok: false, reason: `**${member.displayName}** is already at the top rank.` };
     const role = findAnyRole(guild, next);
     if (!role) return { ok: false, reason: `The **${next}** role does not exist. Generate the roles first.` };
-    await member.roles.add(role, 'Functs Bot promotion').catch(() => null);
+    await member.roles.add(role, 'Polar Bot promotion').catch(() => null);
     return { ok: true, from: staff.keyword, to: next };
   }
   const trial = findAnyRole(guild, 'Trial Staff');
   if (!trial) return { ok: false, reason: 'No staff rank role found. Generate the staff roles first.' };
-  await member.roles.add(trial, 'Functs Bot promotion').catch(() => null);
+  await member.roles.add(trial, 'Polar Bot promotion').catch(() => null);
   return { ok: true, from: 'Member', to: 'Trial Staff' };
 }
 
@@ -109,16 +109,16 @@ export async function demoteMember(member, guild) {
     const prev = STAFF_CHAIN[staff.index - 1];
     const role = findAnyRole(guild, prev);
     if (!role) return { ok: false, reason: `The **${prev}** role does not exist.` };
-    if (staff.role?.id && staff.role.id !== role.id) await member.roles.remove(staff.role, 'Functs Bot demotion').catch(() => null);
-    await member.roles.add(role, 'Functs Bot demotion').catch(() => null);
+    if (staff.role?.id && staff.role.id !== role.id) await member.roles.remove(staff.role, 'Polar Bot demotion').catch(() => null);
+    await member.roles.add(role, 'Polar Bot demotion').catch(() => null);
     return { ok: true, from: staff.keyword, to: prev };
   }
   if (builder && builder.index > 0) {
     const prev = BUILDER_CHAIN[builder.index - 1];
     const role = findAnyRole(guild, prev);
     if (!role) return { ok: false, reason: `The **${prev}** role does not exist.` };
-    if (builder.role?.id && builder.role.id !== role.id) await member.roles.remove(builder.role, 'Functs Bot demotion').catch(() => null);
-    await member.roles.add(role, 'Functs Bot demotion').catch(() => null);
+    if (builder.role?.id && builder.role.id !== role.id) await member.roles.remove(builder.role, 'Polar Bot demotion').catch(() => null);
+    await member.roles.add(role, 'Polar Bot demotion').catch(() => null);
     return { ok: true, from: builder.keyword, to: prev };
   }
   if (staff || builder) {
@@ -127,8 +127,8 @@ export async function demoteMember(member, guild) {
     const target = trialBuilder || trialStaff;
     const current = staff?.role || builder?.role;
     if (!target) return { ok: false, reason: 'No lower rank exists. Create Trial Builder or Trial Staff first.' };
-    if (current) await member.roles.remove(current, 'Functs Bot demotion').catch(() => null);
-    if (!member.roles.cache.has(target.id)) await member.roles.add(target, 'Functs Bot demotion').catch(() => null);
+    if (current) await member.roles.remove(current, 'Polar Bot demotion').catch(() => null);
+    if (!member.roles.cache.has(target.id)) await member.roles.add(target, 'Polar Bot demotion').catch(() => null);
     return { ok: true, from: staff?.keyword || builder?.keyword, to: target.name };
   }
   return { ok: false, reason: `**${member.displayName}** has no staff or builder rank to remove.` };

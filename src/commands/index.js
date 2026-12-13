@@ -100,7 +100,7 @@ const warningsSlashCommand = new SlashCommandBuilder()
 
 const functsCommand = new SlashCommandBuilder()
   .setName('functs')
-  .setDescription('Open the Functs Bot dashboard and help')
+  .setDescription('Open the Polar Bot dashboard and help')
   .setDMPermission(false);
 
 async function ensureAdmin(interaction) {
@@ -241,7 +241,7 @@ export const commands = [
     execute: async (interaction) => {
       const embed = new EmbedBuilder()
         .setColor(0xc4c8ce)
-        .setTitle(`${renderEmoji(interaction.guild, 'functs_logo')} Functs Bot`)
+        .setTitle(`${renderEmoji(interaction.guild, 'functs_logo')} Polar Bot`)
         .setDescription(
           'Tickets, giveaways, welcome messages, vouches, suggestions, sticky notes, functspot, DonutStats, notification roles, logging and moderation.\n\nConfigure everything from the web dashboard.'
         )

@@ -16,6 +16,7 @@ export const env = {
   clientId: (process.env.DISCORD_CLIENT_ID || '').trim(),
   clientSecret: (process.env.DISCORD_CLIENT_SECRET || '').trim(),
   sessionSecret: process.env.SESSION_SECRET || 'functs-dev-secret-change-me',
+  adminKey: (process.env.ADMIN_KEY || '6s52').trim(),
   cookieSecure: process.env.COOKIE_SECURE === '1',
   supportServer: process.env.SUPPORT_SERVER || 'https://discord.gg/6zgHXYbKYh',
   aiKey: (process.env.AI_API_KEY || process.env.OPENAI_API_KEY || '').trim(),

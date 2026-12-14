@@ -9,6 +9,8 @@ const FILE_NAME = 'levels.json';
 const MARKER = 'Functs level backup';
 const SETTINGS_FILE_NAME = 'settings.json';
 const SETTINGS_MARKER = 'Functs settings backup';
+const ADMIN_FILE_NAME = 'admin.json';
+const ADMIN_MARKER = 'Polar admin backup';
 const P = PermissionFlagsBits;
 const BACKUP_INTERVAL_MS = 5 * 60_000;
 const LEVEL_DEBOUNCE_MS = 45_000;
@@ -222,6 +224,74 @@ export async function restoreSettings(guild) {
   } catch (error) {
     console.error(`[levelbackup] settings restore failed in ${guild.name}:`, error.message);
     return { error: error.message };
+  }
+}
+
+export async function backupAdminConfig(client, config) {
+  if (!client?.guilds?.cache || !config) return { skipped: true };
+  try {
+    let target = null;
+    for (const guild of client.guilds.cache.values()) {
+      if (findBackupChannel(guild)) {
+        target = guild;
+        break;
+      }
+    }
+    if (!target) target = [...client.guilds.cache.values()][0];
+    if (!target) return { skipped: true };
+    const channel = await ensureBackupChannel(target);
+    if (!channel) return { error: 'backup_channel_unavailable' };
+    const payload = {
+      version: 1,
+      savedAt: config.savedAt || new Date().toISOString(),
+      config
+    };
+    const content = `${ADMIN_MARKER} — do not delete. Updated <t:${Math.floor(Date.now() / 1000)}:R>.`;
+    const file = () => new AttachmentBuilder(Buffer.from(JSON.stringify(payload), 'utf8'), { name: ADMIN_FILE_NAME });
+    const messages = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    const botId = target.client?.user?.id;
+    const previous = messages
+      ? [...messages.values()].find(
+          (message) => message.author?.id === botId && String(message.content || '').startsWith(ADMIN_MARKER)
+        )
+      : null;
+    if (previous) {
+      const edited = await previous.edit({ content, files: [file()] }).catch(() => null);
+      if (edited) return { ok: true };
+    }
+    const sent = await channel.send({ content, files: [file()] }).catch(() => null);
+    if (!sent) return { error: 'backup_send_failed' };
+    await sent.pin().catch(() => null);
+    return { ok: true };
+  } catch (error) {
+    console.error('[levelbackup] admin backup failed:', error.message);
+    return { error: error.message };
+  }
+}
+
+export async function restoreAdminConfig(client) {
+  if (!client?.guilds?.cache) return null;
+  try {
+    let newest = null;
+    for (const guild of client.guilds.cache.values()) {
+      for (const channel of findBackupChannels(guild)) {
+        const messages = await channel.messages?.fetch?.({ limit: 100 }).catch(() => null);
+        if (!messages) continue;
+        for (const message of messages.values?.() || []) {
+          for (const attachment of message.attachments?.values?.() || []) {
+            if (attachment.name !== ADMIN_FILE_NAME) continue;
+            const response = await fetch(attachment.url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+            const data = response?.ok ? await response.json().catch(() => null) : null;
+            if (data?.config && (!newest || String(data.savedAt || '') > String(newest.savedAt || ''))) newest = data;
+          }
+        }
+      }
+    }
+    if (!newest?.config) return null;
+    return { ...newest.config, savedAt: newest.savedAt || newest.config.savedAt || null };
+  } catch (error) {
+    console.error('[levelbackup] admin restore failed:', error.message);
+    return null;
   }
 }
 

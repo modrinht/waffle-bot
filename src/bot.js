@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import {
-  ActivityType,
   Client,
   Events,
   GatewayIntentBits,
@@ -24,7 +23,20 @@ import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
 import { startJailScheduler } from './features/jail.js';
 import * as levels from './features/levels.js';
-import { startLevelBackupScheduler, backupAllGuilds, restoreLevels, restoreSettings } from './features/levelbackup.js';
+import {
+  DEFAULT_BOT_USERNAME,
+  applyPresence,
+  getAdminConfig,
+  isGuildAllowed,
+  saveAdminConfig
+} from './features/admin.js';
+import {
+  startLevelBackupScheduler,
+  backupAllGuilds,
+  restoreLevels,
+  restoreSettings,
+  restoreAdminConfig
+} from './features/levelbackup.js';
 import { restoreStickies } from './features/sticky.js';
 import * as logging from './features/logging.js';
 
@@ -134,13 +146,34 @@ async function sendOnboarding(guild) {
   await channel.send({ content }).catch(() => null);
 }
 
+async function restoreAdminState() {
+  try {
+    const restored = await restoreAdminConfig(client);
+    if (!restored) return;
+    const local = getAdminConfig();
+    if (!local.savedAt || String(restored.savedAt || '') > String(local.savedAt || '')) {
+      saveAdminConfig(restored);
+      console.log('[admin] restored admin panel settings from backup');
+    }
+  } catch (error) {
+    console.warn('[admin] restore:', error.message);
+  }
+}
+
+async function applyAdminUsername() {
+  const wanted = getAdminConfig().username || DEFAULT_BOT_USERNAME;
+  if (client.user.username === wanted) return;
+  await client.user.setUsername(wanted).catch((error) => console.warn('[admin] could not rename:', error.message));
+}
+
 async function setBotProfile() {
   try {
     const version = 'polar-profile-1';
     if (getMeta('profile_version') === version) return;
     // Flat polar bear mark as the pfp, the wordmark banner behind it.
-    if (client.user.username !== 'Polar Bot') {
-      await client.user.setUsername('Polar Bot').catch((error) => console.warn('[bot] could not rename:', error.message));
+    const wanted = getAdminConfig().username || DEFAULT_BOT_USERNAME;
+    if (client.user.username !== wanted) {
+      await client.user.setUsername(wanted).catch((error) => console.warn('[bot] could not rename:', error.message));
     }
     await client.user.setAvatar(fs.readFileSync(env.avatarPath));
     await client.user
@@ -181,16 +214,21 @@ export async function startBot() {
   function wire(client) {
     client.once(Events.ClientReady, async () => {
       console.log(`[bot] logged in as ${client.user.tag} in ${client.guilds.cache.size} server(s)`);
+      await restoreAdminState();
       try {
         await setBotProfile();
       } catch {
         /* logged inside */
       }
-      client.user.setPresence({
-        status: 'online',
-        activities: [{ name: 'Best Discord Bot | Polar Bot', type: ActivityType.Watching }]
-      });
+      await applyAdminUsername();
+      applyPresence(client, getAdminConfig().presence);
+      const adminConfig = getAdminConfig();
       for (const guild of client.guilds.cache.values()) {
+        if (!isGuildAllowed(guild.id, adminConfig)) {
+          console.log(`[admin] private mode: leaving unauthorized server ${guild.name} (${guild.id})`);
+          await guild.leave().catch((error) => console.warn('[admin] leave failed:', error.message));
+          continue;
+        }
         await setupGuild(guild);
       }
       startGiveawayScheduler(client);
@@ -202,7 +240,13 @@ export async function startBot() {
     });
 
     client.on(Events.GuildCreate, async (guild) => {
+      if (!client.isReady()) return;
       console.log(`[bot] joined ${guild.name} (${guild.id})`);
+      if (!isGuildAllowed(guild.id)) {
+        console.log(`[admin] private mode: leaving unauthorized server ${guild.name} (${guild.id})`);
+        await guild.leave().catch((error) => console.warn('[admin] leave failed:', error.message));
+        return;
+      }
       await setupGuild(guild);
       await sendOnboarding(guild);
     });

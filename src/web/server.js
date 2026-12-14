@@ -57,7 +57,15 @@ import { postNotifierPanel } from '../features/notifier.js';
 import { postFunctspotPanel } from '../features/honeypot.js';
 import { postDonutStatsPanel } from '../features/donutstats.js';
 import { ensureFeatureChannels } from '../features/channels.js';
-import { scheduleSettingsBackup } from '../features/levelbackup.js';
+import { backupAdminConfig, scheduleSettingsBackup } from '../features/levelbackup.js';
+import {
+  applyPresence,
+  getAdminConfig,
+  guildOverview,
+  isGuildAllowed,
+  saveAdminConfig,
+  validateBotProfile
+} from '../features/admin.js';
 import { generateServer, generatorStatus, getLastRun, undoGeneration } from '../features/generator.js';
 import { syncGuildStickies } from '../features/sticky.js';
 import { commands } from '../commands/index.js';
@@ -66,6 +74,7 @@ import { renderWelcomeCard } from '../core/cards.js';
 import { AttachmentBuilder } from 'discord.js';
 import { SqliteSessionStore } from './session-store.js';
 import { REMEMBER_COOKIE, REMEMBER_MAX_AGE, readRemember, seal } from './remember.js';
+import { ADMIN_COOKIE, ADMIN_MAX_AGE, adminKeyMatches, readAdmin, sealAdmin } from './admin-auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(__dirname, 'public');
@@ -100,6 +109,33 @@ const DEMO = {
   },
   roles: { staff: '920000000000000001', news: '920000000000000002', giveaway: '920000000000000003', members: '920000000000000004' }
 };
+
+const DEMO_ADMIN_GUILDS = [
+  {
+    id: '900000000000000001',
+    name: 'Polar Test Server',
+    icon: null,
+    memberCount: 128,
+    owner: 'functs_tester',
+    joinedAt: Date.parse('2026-12-01T12:00:00Z')
+  },
+  {
+    id: '900000000000000002',
+    name: 'PolarMC | MacePVP',
+    icon: null,
+    memberCount: 8420,
+    owner: '914000000000000001',
+    joinedAt: Date.parse('2026-12-03T09:15:00Z')
+  },
+  {
+    id: '900000000000000004',
+    name: "Lonewolf's Hangout",
+    icon: null,
+    memberCount: 312,
+    owner: '914000000000000002',
+    joinedAt: Date.parse('2026-12-05T18:40:00Z')
+  }
+];
 
 function demoMeta() {
   const text = (id, name, extra = {}) => ({ id, name, type: 0, parentId: null, position: 0, ...extra });
@@ -627,6 +663,11 @@ export function createApp() {
     res.sendFile(path.join(publicDir, 'dashboard.html'));
   });
   app.get('/dashboard.html', (req, res) => res.redirect('/dashboard'));
+  app.get('/admin', (req, res) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.sendFile(path.join(publicDir, 'admin.html'));
+  });
+  app.get('/admin.html', (req, res) => res.redirect('/admin'));
   app.get('/favicon.ico', (req, res) => res.redirect('/assets/avatar.png'));
 
   /* ---------- auth ---------- */
@@ -1483,6 +1524,200 @@ export function createApp() {
       const message = await channel?.messages?.fetch(panel.messageId).catch(() => null);
       if (message) await message.delete().catch(() => null);
       res.json({ ok: true });
+    })
+  );
+
+  /* ---------- admin panel ---------- */
+
+  const adminAttempts = new Map();
+  const demoLeft = new Set();
+  const demoStart = Date.now();
+
+  function adminAuthed(req) {
+    if (readAdmin(req.headers.cookie, env.sessionSecret)) return true;
+    const header = req.headers['x-admin-key'];
+    return typeof header === 'string' && adminKeyMatches(header, env.adminKey);
+  }
+
+  function requireAdmin(req, res, next) {
+    if (adminAuthed(req)) return next();
+    res.status(401).json({ error: 'admin_login_required' });
+  }
+
+  function adminOverviewPayload() {
+    const config = getAdminConfig();
+    if (env.demo) {
+      const guilds = DEMO_ADMIN_GUILDS.filter((guild) => !demoLeft.has(guild.id)).map((guild) => ({
+        ...guild,
+        allowed: isGuildAllowed(guild.id, config)
+      }));
+      return {
+        demo: true,
+        bot: {
+          id: DEMO.user.id,
+          username: config.username,
+          application: 'Polar Bot',
+          avatar: '/assets/avatar.png',
+          ready: true,
+          ping: 24,
+          uptimeSeconds: Math.floor((Date.now() - demoStart) / 1000)
+        },
+        totals: { servers: guilds.length, members: guilds.reduce((sum, item) => sum + item.memberCount, 0) },
+        config,
+        guilds
+      };
+    }
+    const client = getClient();
+    const ready = Boolean(client?.isReady());
+    const guilds = ready ? guildOverview(client, config) : [];
+    let avatar = null;
+    try {
+      avatar = client?.user?.displayAvatarURL?.({ size: 128 }) || null;
+    } catch {
+      avatar = null;
+    }
+    return {
+      demo: false,
+      bot: {
+        id: client?.user?.id || null,
+        username: client?.user?.username || config.username,
+        application: client?.application?.name || client?.user?.username || 'Polar Bot',
+        avatar,
+        ready,
+        ping: Math.round(client?.ws?.ping || 0),
+        uptimeSeconds: Math.floor(process.uptime())
+      },
+      totals: { servers: guilds.length, members: guilds.reduce((sum, item) => sum + (item.memberCount || 0), 0) },
+      config,
+      guilds
+    };
+  }
+
+  async function persistAdminConfig(config) {
+    if (env.demo) return;
+    const client = getClient();
+    if (client?.isReady()) await backupAdminConfig(client, config).catch(() => null);
+  }
+
+  app.get('/api/admin/session', (req, res) => {
+    res.json({ authed: adminAuthed(req), demo: env.demo });
+  });
+
+  app.post('/api/admin/login', jsonLimit, (req, res) => {
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    const entry = adminAttempts.get(ip) || { count: 0, reset: now + 5 * 60_000 };
+    if (now > entry.reset) {
+      entry.count = 0;
+      entry.reset = now + 5 * 60_000;
+    }
+    entry.count += 1;
+    adminAttempts.set(ip, entry);
+    if (entry.count > 10) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+    if (!adminKeyMatches(String(req.body?.key ?? ''), env.adminKey)) {
+      return res.status(401).json({ error: 'Wrong key.' });
+    }
+    adminAttempts.delete(ip);
+    res.cookie(ADMIN_COOKIE, sealAdmin(env.sessionSecret), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: env.cookieSecure,
+      maxAge: ADMIN_MAX_AGE,
+      path: '/'
+    });
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/logout', (req, res) => {
+    res.clearCookie(ADMIN_COOKIE, { path: '/' });
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/overview', requireAdmin, (req, res) => {
+    res.json(adminOverviewPayload());
+  });
+
+  app.post(
+    '/api/admin/private',
+    requireAdmin,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      const privateMode = Boolean(req.body?.privateMode);
+      if (env.demo) {
+        const ids = DEMO_ADMIN_GUILDS.filter((guild) => !demoLeft.has(guild.id)).map((guild) => guild.id);
+        saveAdminConfig({ privateMode, allowedGuildIds: privateMode ? ids : [] });
+        return res.json(adminOverviewPayload());
+      }
+      const client = getClient();
+      let ids = [];
+      if (privateMode) {
+        if (!client?.isReady()) return res.status(400).json({ error: 'Polar Bot is not connected yet.' });
+        ids = [...client.guilds.cache.keys()];
+      }
+      const config = saveAdminConfig({ privateMode, allowedGuildIds: ids });
+      await persistAdminConfig(config);
+      res.json(adminOverviewPayload());
+    })
+  );
+
+  app.post(
+    '/api/admin/guilds/:id/leave',
+    requireAdmin,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      const id = String(req.params.id || '');
+      if (!/^\d{16,22}$/.test(id)) return res.status(400).json({ error: 'Invalid server ID.' });
+      if (env.demo) {
+        if (!DEMO_ADMIN_GUILDS.some((guild) => guild.id === id) || demoLeft.has(id)) {
+          return res.status(404).json({ error: 'Polar Bot is not in that server.' });
+        }
+        demoLeft.add(id);
+        const current = getAdminConfig();
+        saveAdminConfig({ allowedGuildIds: current.allowedGuildIds.filter((item) => item !== id) });
+        return res.json(adminOverviewPayload());
+      }
+      const client = getClient();
+      if (!client?.isReady()) return res.status(400).json({ error: 'Polar Bot is not connected yet.' });
+      const guild = client.guilds.cache.get(id);
+      if (!guild) return res.status(404).json({ error: 'Polar Bot is not in that server.' });
+      const name = guild.name;
+      try {
+        await guild.leave();
+      } catch (error) {
+        return res.status(400).json({ error: `Could not remove Polar Bot: ${error.message}` });
+      }
+      const current = getAdminConfig();
+      const config = saveAdminConfig({ allowedGuildIds: current.allowedGuildIds.filter((item) => item !== id) });
+      await persistAdminConfig(config);
+      console.log(`[admin] removed Polar Bot from ${name} (${id})`);
+      res.json(adminOverviewPayload());
+    })
+  );
+
+  app.post(
+    '/api/admin/profile',
+    requireAdmin,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      const parsed = validateBotProfile(req.body || {});
+      if (parsed.error) return res.status(400).json({ error: parsed.error });
+      if (!env.demo) {
+        const client = getClient();
+        if (!client?.isReady()) return res.status(400).json({ error: 'Polar Bot is not connected yet.' });
+        if (client.user.username !== parsed.username) {
+          try {
+            await client.user.setUsername(parsed.username);
+          } catch (error) {
+            return res.status(400).json({ error: `Discord refused the username: ${error.message}` });
+          }
+        }
+        const config = saveAdminConfig({ username: parsed.username, presence: parsed.presence });
+        applyPresence(client, config.presence);
+        await persistAdminConfig(config);
+        return res.json(adminOverviewPayload());
+      }
+      saveAdminConfig({ username: parsed.username, presence: parsed.presence });
+      res.json(adminOverviewPayload());
     })
   );
 

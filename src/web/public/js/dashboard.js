@@ -109,6 +109,24 @@ const GENERATOR_PLAN = {
   ]
 };
 
+const TEMPLATE_FALLBACK = [
+  { id: 'community', emoji: '🏠', name: 'Community Server', description: 'Announcements, chat, media, staff and ticket channels for a general community.' },
+  { id: 'gaming', emoji: '🎮', name: 'Gaming & Events', description: 'Clipped layout for gaming servers with events, streams and giveaways.' },
+  { id: 'market', emoji: '🏪', name: 'Market & Trading', description: 'Vouches, proof, market and price channels for trading servers.' },
+  { id: 'creators', emoji: '🎬', name: 'Content Creators', description: 'Streams, uploads, self-promo and sponsor channels for creators.' },
+  { id: 'minimal', emoji: '🌱', name: 'Minimal Starter', description: 'A small, simple server layout with just the essentials.' }
+];
+
+function generatorTemplates() {
+  const list = state.data?.templates;
+  return Array.isArray(list) && list.length ? list : TEMPLATE_FALLBACK;
+}
+
+function currentTemplate() {
+  const list = generatorTemplates();
+  return list.find((template) => template.id === state.genTemplate) || list[0];
+}
+
 const ACCESS_LABELS = {
   read: 'read-only',
   chat: 'chat',
@@ -153,7 +171,8 @@ const state = {
   aiDraft: '',
   dictating: false,
   picker: false,
-  loading: false
+  loading: false,
+  genTemplate: 'community'
 };
 
 function blankMessage() {
@@ -1402,6 +1421,17 @@ function generatorView() {
     .join('');
   const roles = GENERATOR_PLAN.roles.map((role) => `<span class="gen-role">${esc(role)}</span>`).join('');
   const gen = state.data?.generator || {};
+  const templates = generatorTemplates();
+  const selectedTemplate = currentTemplate();
+  const templateCards = templates
+    .map(
+      (template) => `<button type="button" class="template-card${template.id === selectedTemplate.id ? ' active' : ''}" data-action="pick-template" data-template="${esc(template.id)}">
+        <span class="template-emoji">${esc(template.emoji || '📁')}</span>
+        <strong>${esc(template.name)}</strong>
+        <span class="small muted">${esc(template.description || '')}</span>
+      </button>`
+    )
+    .join('');
   const history = `<div class="gen-history">
     <button type="button" class="btn" data-action="generator-undo"${gen.canUndo ? '' : ' disabled'}>Undo last run</button>
     <button type="button" class="btn" data-action="generator-redo"${gen.canRedo ? '' : ' disabled'}>Redo</button>
@@ -1414,10 +1444,16 @@ function generatorView() {
     }</span>
   </div>`;
 
-  return `${head('Server generator', 'Rebuild channels and roles from the preset, or only fill in what is missing.', '')}
+  return `${head('Server generator', 'Pick a template, then rebuild channels and roles. All templates have the same options.', '')}
   ${demoBanner()}
   <div class="card">
-    <div class="card-head"><h3>What to rebuild</h3><span class="badge badge-blue">Safe by default</span></div>
+    <div class="card-head"><h3>1. Pick a template</h3><span class="badge badge-blue">${templates.length} templates</span></div>
+    <div class="card-sub">Every template uses the same options below. More templates and channel lists are on the way.</div>
+    <div class="template-grid">${templateCards}</div>
+    <span class="help">Selected: <strong>${esc(selectedTemplate.emoji || '')} ${esc(selectedTemplate.name)}</strong> — ${esc(selectedTemplate.description || '')}</span>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>2. What to rebuild</h3><span class="badge badge-blue">Safe by default</span></div>
     <div class="card-sub">Choose channels, roles or both. <strong>Keep</strong> matches existing items by name and only creates what is missing — nothing is deleted.</div>
     <div class="grid-2">
       <div class="field"><label>Rebuild</label><select id="gen-scope">
@@ -1438,7 +1474,7 @@ function generatorView() {
       <span class="gen-chip gen-staff">staff only</span>
     </div>
     <div class="field"><label>Type <code>DELETE-ALL</code> to confirm deletions</label><input id="gen-confirm" autocomplete="off" placeholder="Only needed when deleting" maxlength="20"></div>
-    <div class="foot-actions"><button type="button" class="btn btn-primary" data-action="generate-server">Run generator</button></div>
+    <div class="foot-actions"><button type="button" class="btn btn-primary" data-action="generate-server">Run generator with ${esc(selectedTemplate.name)}</button></div>
     ${history}
   </div>
   <div class="card">
@@ -1565,6 +1601,16 @@ function levelsView() {
   <div class="cols">
     <div>
       <div class="card">
+        <div class="card-head"><h3>Levels channel</h3><span class="hint">All levels in one place</span></div>
+        <div class="card-sub">Pick a channel where the bot posts a pinned list of every level and how much XP it takes to reach it. Everyone can read it; nobody except the bot can chat there.</div>
+        <div class="field"><label>Levels channel</label>${channelSelect('levels.channelId', l.channelId, { noneLabel: 'No levels channel' })}</div>
+        <span class="help">Use the button below to make a new <code>🚀︱levels</code> read-only channel automatically, or pick an existing channel and save. Changing the channel or saving updates the pinned list.</span>
+        <div class="foot-actions">
+          <button type="button" class="btn btn-primary" data-action="levels-channel">Create levels channel</button>
+          ${saveButton('levels', 'Save levels channel')}
+        </div>
+      </div>
+      <div class="card">
         <div class="card-head"><h3>Earning</h3><span class="hint">XP per action</span></div>
         ${switchRow('Enable levels', 'Members earn XP and level roles automatically.', 'levels.enabled')}
         <div class="grid-2" style="margin-top:12px">
@@ -1581,7 +1627,7 @@ function levelsView() {
       <div class="card">
         <div class="card-head"><h3>Level roles</h3><span class="hint">One role per level</span></div>
         <div class="tier-grid">${tiers}</div>
-        <span class="help">Every level gets its own role — <code>Level 1</code>, <code>Level 2</code>, <code>Level 3</code> and so on — colored to match the tier shown above. A role is created the first time someone reaches that level (Discord caps servers at 250 roles), and each member only keeps the role for their current level. Levels are backed up automatically to a private <code>functs-level-backup</code> channel and restored after a restart, so XP no longer resets.</span>
+        <span class="help">Every level gets its own role — <code>Level 1</code>, <code>Level 2</code>, <code>Level 3</code> and so on — colored to match the tier shown above. A role is created the first time someone reaches that level (Discord caps servers at 250 roles), and each member only keeps the role for their current level. If a <code>functs-level-backup</code> channel already exists, XP is backed up there and restored after a restart. The bot never creates backup channels by itself.</span>
       </div>
     </div>
     <div>
@@ -1591,6 +1637,66 @@ function levelsView() {
       </div>
     </div>
   </div>`;
+}
+
+function polarmcView() {
+  const pm = state.settings.polarmc || {};
+  const live = state.data?.polarmc || {};
+  const label = live.label || `Players Online: ${Math.max(0, Number(live.players) || 0)}`;
+  const statusText = live.online === false
+    ? 'PolarMC looks offline right now — showing 0 players.'
+    : `PolarMC is online — ${live.players ?? 0}${live.max ? ` / ${live.max}` : ''} players right now.`;
+  return `${head(
+    'PolarMC player count',
+    'Show how many people are playing on PolarMC — as the bot\'s status and on a locked voice channel everyone can see.',
+    saveButton('polarmc')
+  )}
+  ${demoBanner()}
+  <div class="cols">
+    <div>
+      <div class="card">
+        <div class="card-head"><h3>Live count</h3><span class="badge ${live.online === false ? 'badge-red' : 'badge-green'}">${esc(label)}</span></div>
+        <div class="card-sub">${esc(statusText)} Updates every minute.</div>
+        <div class="foot-actions">
+          <button type="button" class="btn" data-action="polarmc-refresh">Refresh count now</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Bot status</h3><span class="hint">Watching</span></div>
+        ${switchRow('Show the player count on the bot', 'The bot\'s status reads “Watching Players Online: 123”.', 'polarmc.presence')}
+        <div class="card-sub" style="margin-top:12px">If no server has this turned on, the bot uses its normal status again.</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Voice channel</h3><span class="hint">Visible to everyone, locked</span></div>
+        <div class="card-sub">A voice channel named like <code>Players Online: 123</code>. Everyone can see it, but nobody can join, talk or send messages.</div>
+        ${switchRow('Create the locked voice channel', 'The bot creates it and keeps the name in sync with the live count.', 'polarmc.voiceChannel')}
+        <span class="help">${pm.voiceChannelId ? `Current channel: <code>${esc(channelName(pm.voiceChannelId) || pm.voiceChannelId)}</code>.` : 'No channel yet — turn this on and save to create it.'} Discord only allows a channel to be renamed twice every 10 minutes, so the number in the name updates at most every 5 minutes.</span>
+        <div class="foot-actions">${saveButton('polarmc', 'Save & apply')}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>What members see</h3></div>
+        <div class="preview-list">
+          <div class="preview-line"><span class="muted">Bot status</span><strong>Watching ${esc(label)}</strong></div>
+          <div class="preview-line"><span class="muted">Voice channel</span><strong>🔊 ${esc(label)} <span class="badge badge-blue">visible · locked</span></strong></div>
+        </div>
+        <span class="help">The count comes from <code>polarmc.net</code> using the public Minecraft server list. Nobody needs to be in the voice channel to see the number.</span>
+      </div>
+    </div>
+    <aside class="preview" id="preview"></aside>
+  </div>`;
+}
+
+function polarmcPreview() {
+  const live = state.data?.polarmc || {};
+  const label = live.label || `Players Online: ${Math.max(0, Number(live.players) || 0)}`;
+  const pm = state.settings.polarmc || {};
+  const status = pm.presence
+    ? `<div class="dc-msg"><img class="dc-avatar" src="/assets/avatar.png" alt=""><div class="dc-content"><div class="dc-meta"><span class="dc-name">Polar Bot</span><span class="dc-app">BOT</span></div><div class="dc-text">Watching <strong>${esc(label)}</strong></div></div></div>`
+    : '<div class="dc-text muted">Bot status count is off.</div>';
+  const vc = pm.voiceChannel
+    ? `<div class="dc-voice"><span>🔊</span><div><strong>${esc(label)}</strong><div class="small muted">Everyone can see · nobody can join</div></div></div>`
+    : '<div class="small muted">Voice channel is off.</div>';
+  return previewCard('PolarMC count', `${status}<div style="height:10px"></div>${vc}`, 'Count updates from polarmc.net every minute.');
 }
 
 function pointsView() {
@@ -2290,6 +2396,7 @@ const TABS = {
   notifier: { label: 'Notifier', icon: 'bell', section: 'notifier', view: notifierView, preview: notifierPreview },
   donutstats: { label: 'DonutStats', icon: 'check', section: 'donutstats', view: donutstatsView, preview: donutStatsPreview },
   levels: { label: 'Levels', icon: 'sparkles', section: 'levels', view: levelsView },
+  polarmc: { label: 'PolarMC players', icon: 'check', section: 'polarmc', view: polarmcView, preview: polarmcPreview },
   prefix: { label: 'Prefix commands', icon: 'send', section: 'prefix', view: prefixView, preview: prefixPreview },
   sticky: { label: 'Sticky note', icon: 'pin', section: 'stickies', view: stickyView, preview: stickyPreview },
   honeypot: { label: 'Functspot', icon: 'shield', section: 'honeypot', view: honeypotView, preview: honeypotPreview },
@@ -2305,7 +2412,7 @@ const TABS = {
 
 const NAV_GROUPS = [
   { label: 'General', tabs: ['overview'] },
-  { label: 'Engagement', tabs: ['tickets', 'roles', 'prefix', 'levels', 'welcome', 'giveaways', 'vouches', 'suggestions', 'notifier', 'donutstats', 'sticky'] },
+  { label: 'Engagement', tabs: ['tickets', 'roles', 'prefix', 'levels', 'polarmc', 'welcome', 'giveaways', 'vouches', 'suggestions', 'notifier', 'donutstats', 'sticky'] },
   { label: 'Moderation', tabs: ['moderation', 'logs', 'honeypot'] },
   { label: 'Staff', tabs: ['staff', 'points', 'assistant'] },
   { label: 'Messaging', tabs: ['messages'] },
@@ -2579,7 +2686,10 @@ async function refreshLight() {
     giveaways: data.giveaways,
     recentVouches: data.recentVouches,
     reactionRoles: data.reactionRoles || state.data.reactionRoles,
-    audit: data.audit || state.data.audit
+    audit: data.audit || state.data.audit,
+    generator: data.generator || state.data.generator,
+    templates: data.templates || state.data.templates,
+    polarmc: data.polarmc || state.data.polarmc
   };
 }
 
@@ -2609,6 +2719,16 @@ async function saveSection(section, { silent = false } = {}) {
       toast(`${bf.demo ? 'Saved (demo)' : 'Saved'} — @${bf.role} given to ${bf.added} member${bf.added === 1 ? '' : 's'}.`);
     } else if (section === 'roles' && !state.settings.memberRoleId) {
       toast('Saved — default role cleared.');
+    } else if (section === 'polarmc' && result.polarmc?.error) {
+      toast(`Saved — but the voice channel could not update: ${result.polarmc.error}`, 'error');
+    } else if (section === 'polarmc' && result.polarmc?.created) {
+      toast(`Saved — locked voice channel created: ${result.polarmc.name}.`);
+    } else if (section === 'polarmc' && result.polarmc?.renamed) {
+      toast(`Saved — voice channel renamed to ${result.polarmc.name}.`);
+    } else if (section === 'polarmc' && result.polarmc?.removed) {
+      toast('Saved — voice channel removed.');
+    } else if (section === 'levels' && result.synced) {
+      toast('Saved — levels panel updated.');
     } else {
       toast(section === 'stickies' && result.synced ? 'Saved — sticky posted.' : 'Settings saved.');
     }
@@ -2691,6 +2811,24 @@ async function giveAllRolesToUser() {
   });
   if (input) input.value = '';
   toast(`${result.demo ? 'Demo' : 'Done'} — ${result.added} role${result.added === 1 ? '' : 's'} given to ${result.user || userId}.`);
+}
+
+async function createLevelsChannel() {
+  const result = await api(`/api/guilds/${state.guildId}/levels/channel`, { method: 'POST', body: '{}' });
+  await refreshLight();
+  render();
+  toast(
+    result.demo
+      ? 'Demo — levels channel ready with every level pinned.'
+      : `${result.created ? 'Created' : 'Updated'} #${result.channelName || 'levels'} — every level is pinned.`
+  );
+}
+
+async function refreshPolarMcCount() {
+  const result = await api(`/api/guilds/${state.guildId}/polarmc/refresh`, { method: 'POST', body: '{}' });
+  if (state.data) state.data.polarmc = { ...(state.data.polarmc || {}), ...result };
+  render();
+  toast(`${result.demo ? 'Demo' : 'Updated'} — ${result.label || 'Players Online: 0'}${result.max ? ` (max ${result.max})` : ''}.`);
 }
 
 async function deleteReactionPanel(messageId) {
@@ -2977,6 +3115,16 @@ document.addEventListener('click', async (event) => {
       case 'role-give-all':
         await giveAllRolesToUser();
         break;
+      case 'pick-template':
+        state.genTemplate = target.dataset.template || 'community';
+        render();
+        break;
+      case 'levels-channel':
+        await createLevelsChannel();
+        break;
+      case 'polarmc-refresh':
+        await refreshPolarMcCount();
+        break;
       case 'refresh-data':
         await refreshLight();
         render();
@@ -3001,7 +3149,7 @@ document.addEventListener('click', async (event) => {
         }
         const result = await api(`/api/guilds/${state.guildId}/generate`, {
           method: 'POST',
-          body: JSON.stringify({ confirm, scope, keepChannels, keepRoles })
+          body: JSON.stringify({ confirm, scope, keepChannels, keepRoles, template: currentTemplate().id })
         });
         await openGuild(state.guildId);
         const seconds = result.elapsedMs ? ` in ${(result.elapsedMs / 1000).toFixed(1)}s` : '';

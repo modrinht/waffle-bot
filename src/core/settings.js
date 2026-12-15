@@ -346,7 +346,14 @@ export function defaultSettings() {
       xpVoiceMinute: 8,
       xpCommand: 25,
       announce: true,
-      announceChannelId: ''
+      announceChannelId: '',
+      channelId: ''
+    },
+    polarmc: {
+      enabled: true,
+      presence: true,
+      voiceChannel: false,
+      voiceChannelId: ''
     },
     points: {
       enabled: true,
@@ -697,11 +704,20 @@ export function sanitizeSettings(input, { base = defaultSettings() } = {}) {
     xpVoiceMinute: num(lv.xpVoiceMinute, 0, 100, 8),
     xpCommand: num(lv.xpCommand, 0, 200, 25),
     announce: bool(lv.announce, true),
-    announceChannelId: snowflake(lv.announceChannelId)
+    announceChannelId: snowflake(lv.announceChannelId),
+    channelId: snowflake(lv.channelId)
   };
   if (settings.levels.xpMessageMax < settings.levels.xpMessageMin) {
     settings.levels.xpMessageMax = settings.levels.xpMessageMin;
   }
+
+  const pm = src.polarmc || {};
+  settings.polarmc = {
+    enabled: bool(pm.enabled, true),
+    presence: bool(pm.presence, true),
+    voiceChannel: bool(pm.voiceChannel, false),
+    voiceChannelId: snowflake(pm.voiceChannelId)
+  };
 
   const pt = src.points || {};
   settings.points = {

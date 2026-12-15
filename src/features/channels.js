@@ -86,6 +86,9 @@ export function clearChannelRefs(settings, id) {
   if (same(settings.notifier?.channelId)) settings.notifier.channelId = '';
   if (same(settings.donutstats?.channelId)) settings.donutstats.channelId = '';
   if (same(settings.logChannelId)) settings.logChannelId = '';
+  if (same(settings.levels?.channelId)) settings.levels.channelId = '';
+  if (same(settings.levels?.announceChannelId)) settings.levels.announceChannelId = '';
+  if (same(settings.polarmc?.voiceChannelId)) settings.polarmc.voiceChannelId = '';
 }
 
 /* A channel the bot made and the user then deleted must stay gone.
@@ -111,15 +114,18 @@ export function noteChannelDeleted(guild, channel) {
       const ref = refs[name];
       return Array.isArray(ref) ? ref.includes(channel.id) : ref === channel.id;
     });
-  if (!key) return null;
+  const extraRef = [settings.levels?.channelId, settings.polarmc?.voiceChannelId].includes(channel.id);
+  if (!key && !extraRef) return null;
 
-  delete owned[key];
-  const deleted = [...new Set([...(settings.setup?.deleted || []), key])];
-  const next = { ...settings, setup: { ...settings.setup, owned, deleted } };
-  clearChannelRefs(next, channel.id);
-  saveSettings(guild.id, next);
+  if (key) {
+    delete owned[key];
+    const deleted = [...new Set([...(settings.setup?.deleted || []), key])];
+    settings.setup = { ...settings.setup, owned, deleted };
+  }
+  clearChannelRefs(settings, channel.id);
+  saveSettings(guild.id, settings);
   if (guild.channels) scheduleSettingsBackup(guild);
-  return key;
+  return key || (extraRef ? 'levels' : null);
 }
 
 export async function ensureFeatureChannels(guild, { force = false } = {}) {

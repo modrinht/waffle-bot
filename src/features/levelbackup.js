@@ -35,40 +35,15 @@ function findBackupChannel(guild) {
   return channels.find((channel) => channel.name === CHANNEL_NAME) || channels[0] || null;
 }
 
+// Backups only reuse a backup channel that already exists. The bot never
+// creates one on its own.
 async function ensureBackupChannel(guild) {
   const existing = findBackupChannel(guild);
-  if (existing) {
-    if (existing.name === LEGACY_CHANNEL_NAME && guild.members.me?.permissions.has(P.ManageChannels)) {
-      await existing.setName(CHANNEL_NAME, 'Polar Bot rename').catch(() => null);
-    }
-    return existing;
+  if (!existing) return null;
+  if (existing.name === LEGACY_CHANNEL_NAME && guild.members.me?.permissions.has(P.ManageChannels)) {
+    await existing.setName(CHANNEL_NAME, 'Polar Bot rename').catch(() => null);
   }
-  const me = guild.members.me;
-  if (!me?.permissions.has(P.ManageChannels)) return null;
-  const channel = await guild.channels
-    .create({
-      name: CHANNEL_NAME,
-      type: ChannelType.GuildText,
-      topic: 'Automatic backups for levels and dashboard settings. Keep this channel and its pinned messages — they are restored after a restart.',
-      permissionOverwrites: [
-        { id: guild.roles.everyone.id, deny: [P.ViewChannel] },
-        {
-          id: me.id,
-          allow: [
-            P.ViewChannel,
-            P.SendMessages,
-            P.ReadMessageHistory,
-            P.AttachFiles,
-            P.EmbedLinks,
-            P.ManageMessages,
-            P.PinMessages
-          ]
-        }
-      ],
-      reason: 'Polar Bot level backup'
-    })
-    .catch(() => null);
-  return channel;
+  return existing;
 }
 
 function backupFile(payload) {

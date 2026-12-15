@@ -1,6 +1,7 @@
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { getMeta, getSettings, saveSettings, setMeta } from '../core/db.js';
 import { hexToInt } from '../core/settings.js';
+import { postLevelsPanel } from './levels.js';
 
 const P = PermissionFlagsBits;
 const REASON = 'Polar Bot server generator';
@@ -165,6 +166,52 @@ export const SERVER_PLAN = {
 };
 
 const isStaffRole = (spec) => Boolean(spec.staff);
+
+const DEFAULT_TEMPLATE_PLAN = { categories: SERVER_PLAN.categories, roles: SERVER_PLAN.roles };
+
+// Five templates, all with the same generator options. Every template shares
+// the current channel/role plan until each one gets its own channel list.
+export const SERVER_TEMPLATES = [
+  {
+    id: 'community',
+    name: 'Community Server',
+    emoji: '🏠',
+    description: 'Announcements, chat, media, staff and ticket channels for a general community.',
+    plan: DEFAULT_TEMPLATE_PLAN
+  },
+  {
+    id: 'gaming',
+    name: 'Gaming & Events',
+    emoji: '🎮',
+    description: 'Clipped layout for gaming servers with events, streams and giveaways.',
+    plan: DEFAULT_TEMPLATE_PLAN
+  },
+  {
+    id: 'market',
+    name: 'Market & Trading',
+    emoji: '🏪',
+    description: 'Vouches, proof, market and price channels for trading servers.',
+    plan: DEFAULT_TEMPLATE_PLAN
+  },
+  {
+    id: 'creators',
+    name: 'Content Creators',
+    emoji: '🎬',
+    description: 'Streams, uploads, self-promo and sponsor channels for creators.',
+    plan: DEFAULT_TEMPLATE_PLAN
+  },
+  {
+    id: 'minimal',
+    name: 'Minimal Starter',
+    emoji: '🌱',
+    description: 'A small, simple server layout with just the essentials.',
+    plan: DEFAULT_TEMPLATE_PLAN
+  }
+];
+
+export function getServerTemplate(id) {
+  return SERVER_TEMPLATES.find((template) => template.id === id) || SERVER_TEMPLATES[0];
+}
 
 async function mapLimit(items, limit, fn) {
   const results = new Array(items.length);
@@ -509,8 +556,13 @@ export async function undoGeneration(guild) {
   };
 }
 
-export async function generateServer(guild, { scope = 'all', keepChannels = false, keepRoles = false } = {}) {
+export async function generateServer(
+  guild,
+  { scope = 'all', keepChannels = false, keepRoles = false, template = 'community' } = {}
+) {
   const startedAt = Date.now();
+  const selected = getServerTemplate(template);
+  const plan = selected.plan;
   const me = guild.members.me;
   if (!me?.permissions.has(P.ManageChannels)) {
     throw new Error('Polar Bot needs the Manage Channels permission.');
@@ -564,7 +616,7 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
     });
   }
 
-  const planRoles = SERVER_PLAN.roles;
+  const planRoles = plan.roles;
   const builtRoles = await mapLimit(planRoles, 5, async (spec, index) => {
     const existing = !doRoles || keepRoles ? guild.roles.cache.find((role) => role.name === spec.name) : null;
     if (existing) {
@@ -607,7 +659,7 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
   }
 
   const createdCategories = [];
-  for (const spec of SERVER_PLAN.categories) {
+  for (const spec of plan.categories) {
     const match = (item) => item.type === ChannelType.GuildCategory && item.name === spec.name;
     if (!doChannels || keepChannels) {
       const existing = guild.channels.cache.find(match);
@@ -725,7 +777,11 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
   settings.honeypot.enabled = false;
   settings.notifier.channelId = '';
   settings.stickies = [];
-  settings.levels = { ...settings.levels, announceChannelId: map.level || settings.levels.announceChannelId || '' };
+  settings.levels = {
+    ...settings.levels,
+    announceChannelId: map.level || settings.levels.announceChannelId || '',
+    channelId: map.level || settings.levels.channelId || ''
+  };
   settings.points = {
     ...settings.points,
     accessRoleIds: [trialStaff?.id || settings.points.accessRoleIds?.[0]].filter(Boolean),
@@ -742,6 +798,12 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
   };
   saveSettings(guild.id, settings);
 
+  if (map.level) {
+    await postLevelsPanel(guild.client, guild, settings).catch((error) =>
+      errors.push(`Levels panel: ${error.message}`)
+    );
+  }
+
   setMeta(
     undoKey(guild.id),
     JSON.stringify({
@@ -753,13 +815,14 @@ export async function generateServer(guild, { scope = 'all', keepChannels = fals
   );
   setMeta(
     lastKey(guild.id),
-    JSON.stringify({ scope, keepChannels, keepRoles, at: Date.now() })
+    JSON.stringify({ scope, keepChannels, keepRoles, template: selected.id, at: Date.now() })
   );
 
   return {
     scope,
     keepChannels,
     keepRoles,
+    template: selected.id,
     deletedChannels: deletedChannelCount,
     deletedRoles: deletedRoleCount,
     keptChannels,

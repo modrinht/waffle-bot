@@ -47,7 +47,7 @@ import {
   rerollGiveaway,
   resolvePresetWinner
 } from '../features/giveaways.js';
-import { levelSummary } from '../features/levels.js';
+import { levelSummary, refreshLevelsPanel, setupLevelsChannel } from '../features/levels.js';
 import { postPromotionPanel, weekKey } from '../features/points.js';
 import { backfillDefaultRole, giveAllRoles, roleAssignable } from '../features/member-role.js';
 import { aiProviderLabels, aiReady, clearHistory, runAssistant } from '../features/ai.js';
@@ -60,14 +60,22 @@ import { ensureFeatureChannels } from '../features/channels.js';
 import { unprivateChannels } from '../features/channel-access.js';
 import { backupAdminConfig, scheduleSettingsBackup } from '../features/levelbackup.js';
 import {
-  applyPresence,
+  applyEffectivePresence,
+  ensureVoiceChannel,
+  fetchPolarMc,
+  polarMcLabel,
+  polarMcStatus,
+  refreshPolarMc,
+  removeVoiceChannel
+} from '../features/polarmc.js';
+import {
   getAdminConfig,
   guildOverview,
   isGuildAllowed,
   saveAdminConfig,
   validateBotProfile
 } from '../features/admin.js';
-import { generateServer, generatorStatus, getLastRun, undoGeneration } from '../features/generator.js';
+import { SERVER_TEMPLATES, generateServer, generatorStatus, getLastRun, undoGeneration } from '../features/generator.js';
 import { syncGuildStickies } from '../features/sticky.js';
 import { commands } from '../commands/index.js';
 import { giveawayComponents, giveawayEmbed, welcomePayload } from '../core/panels.js';
@@ -106,6 +114,8 @@ const DEMO = {
     donutstats: '910000000000000012',
     staffMedia: '910000000000000013',
     staffLogs: '910000000000000014',
+    levels: '910000000000000015',
+    polarmcVoice: '910000000000000016',
     category: '910000000000000020'
   },
   roles: { staff: '920000000000000001', news: '920000000000000002', giveaway: '920000000000000003', members: '920000000000000004' }
@@ -156,7 +166,9 @@ function demoMeta() {
       text(DEMO.channels.donutstats, '📊︱donutstats', { position: 11 }),
       text(DEMO.channels.staff, 'staff-chat', { position: 12 }),
       text(DEMO.channels.staffMedia, '🖼️︱staff-media', { position: 13 }),
-      text(DEMO.channels.staffLogs, '📋︱staff-logs', { position: 14 })
+      text(DEMO.channels.staffLogs, '📋︱staff-logs', { position: 14 }),
+      text(DEMO.channels.levels, '🚀︱levels', { position: 15 }),
+      { id: DEMO.channels.polarmcVoice, name: 'Players Online: 123', type: 2, parentId: null, position: 16 }
     ],
     roles: [
       { id: DEMO.roles.staff, name: 'Staff', color: '#C4C8CE', position: 5 },
@@ -218,7 +230,27 @@ function seedDemo() {
   if (!current.memberRoleId) {
     saveSettings(DEMO.guild.id, { ...current, memberRoleId: DEMO.roles.members });
   }
-  if (getMeta('demo_seeded') === '1') return;
+  const demoCurrent = getSettings(DEMO.guild.id);
+  if (getMeta('demo_seeded') === '1') {
+    if (!demoCurrent.levels?.channelId || !demoCurrent.polarmc?.voiceChannelId) {
+      saveSettings(DEMO.guild.id, {
+        ...demoCurrent,
+        levels: {
+          ...demoCurrent.levels,
+          announceChannelId: demoCurrent.levels?.announceChannelId || DEMO.channels.levels,
+          channelId: demoCurrent.levels?.channelId || DEMO.channels.levels
+        },
+        polarmc: {
+          ...demoCurrent.polarmc,
+          enabled: true,
+          presence: true,
+          voiceChannel: true,
+          voiceChannelId: demoCurrent.polarmc?.voiceChannelId || DEMO.channels.polarmcVoice
+        }
+      });
+    }
+    return;
+  }
   const settings = getSettings(DEMO.guild.id);
   settings.staffRoleId = DEMO.roles.staff;
   settings.memberRoleId = DEMO.roles.members;
@@ -268,6 +300,17 @@ function seedDemo() {
     ]
   };
   settings.donutstats = { enabled: true, channelId: DEMO.channels.donutstats };
+  settings.levels = {
+    ...settings.levels,
+    announceChannelId: DEMO.channels.levels,
+    channelId: DEMO.channels.levels
+  };
+  settings.polarmc = {
+    enabled: true,
+    presence: true,
+    voiceChannel: true,
+    voiceChannelId: DEMO.channels.polarmcVoice
+  };
   settings.welcome = { ...settings.welcome, card: true };
   settings.logging = { ...settings.logging, enabled: true, channelId: DEMO.channels.log };
   settings.moderation = { ...settings.moderation, logChannelId: DEMO.channels.log };
@@ -838,6 +881,8 @@ export function createApp() {
         url: `https://discord.com/channels/${id}/${panel.channelId}/${panel.messageId}`,
         roles: panel.options.map((option) => option.label)
       }));
+      const mc = polarMcStatus();
+      if (!demo && Date.now() - (mc.at || 0) > 120_000) fetchPolarMc().catch(() => null);
       res.json({
         guild: {
           ...req.guildEntry,
@@ -856,6 +901,15 @@ export function createApp() {
         points: listPoints(id, { week: false, limit: 50 }),
         pointsWeek: listPoints(id, { week: true, limit: 50 }),
         generator: demo ? { canUndo: false, canRedo: false } : generatorStatus(id),
+        templates: SERVER_TEMPLATES.map(({ id: templateId, name, emoji, description }) => ({
+          id: templateId,
+          name,
+          emoji,
+          description
+        })),
+        polarmc: demo
+          ? { ...mc, online: true, players: 123, max: 500, label: polarMcLabel(123), demo: true }
+          : mc,
         demo
       });
     })
@@ -953,6 +1007,7 @@ export function createApp() {
         'staff',
         'prefix',
         'levels',
+        'polarmc',
         'points',
         'ai',
         'roles',
@@ -1010,6 +1065,7 @@ export function createApp() {
       }
 
       let synced = false;
+      let polarmcResult = null;
       if (section === 'stickies' && !req.session.demo) {
         const client = getClient();
         if (client?.isReady()) {
@@ -1022,9 +1078,82 @@ export function createApp() {
       if (!req.session.demo) {
         const client = getClient();
         const guild = client?.isReady() ? client.guilds.cache.get(req.params.id) : null;
-        if (guild) scheduleSettingsBackup(guild);
+        if (guild) {
+          if (section === 'levels' && settings.levels?.channelId) {
+            await refreshLevelsPanel(client, guild, settings).catch((error) =>
+              console.warn('[dashboard] levels panel:', error.message)
+            );
+            synced = true;
+          }
+          if (section === 'polarmc') {
+            try {
+              polarmcResult =
+                settings.polarmc.enabled && settings.polarmc.voiceChannel
+                  ? await ensureVoiceChannel(guild)
+                  : settings.polarmc.voiceChannelId
+                    ? await removeVoiceChannel(guild)
+                    : { ok: true, removed: false };
+            } catch (error) {
+              polarmcResult = { ok: false, error: error.message };
+            }
+            applyEffectivePresence(client);
+            synced = true;
+          }
+          scheduleSettingsBackup(guild);
+        } else if (section === 'polarmc') {
+          applyEffectivePresence(client);
+        }
       }
-      res.json({ ok: true, settings, synced, backfilled });
+      res.json({ ok: true, settings, synced, backfilled, polarmc: polarmcResult });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/levels/channel',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) {
+        return res.json({
+          ok: true,
+          demo: true,
+          channelId: DEMO.channels.levels,
+          channelName: '🚀︱levels',
+          created: true,
+          posted: true
+        });
+      }
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      let result;
+      try {
+        result = await setupLevelsChannel(guild, getClient());
+      } catch (error) {
+        return res.status(400).json({ error: error.message });
+      }
+      addAudit({
+        guildId: guild.id,
+        kind: 'channel-update',
+        actorId: req.session.user.id,
+        summary: `Levels channel ${result.created ? 'created' : 'updated'} (#${result.channelName})`
+      });
+      scheduleSettingsBackup(guild);
+      res.json(result);
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/polarmc/refresh',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) {
+        return res.json({ ok: true, demo: true, online: true, players: 123, max: 500, label: polarMcLabel(123) });
+      }
+      const status = await refreshPolarMc(getClient()).catch(() => polarMcStatus());
+      res.json({ ok: true, ...status });
     })
   );
 
@@ -1411,7 +1540,10 @@ export function createApp() {
           error: 'Type DELETE-ALL to confirm. This deletes channels and/or roles first.'
         });
       }
-      const result = await generateServer(guild, { scope, keepChannels, keepRoles });
+      const template = SERVER_TEMPLATES.some((entry) => entry.id === req.body?.template)
+        ? req.body.template
+        : 'community';
+      const result = await generateServer(guild, { scope, keepChannels, keepRoles, template });
       res.json({ ok: true, ...result });
     })
   );
@@ -1477,7 +1609,8 @@ export function createApp() {
       const result = await generateServer(guild, {
         scope: last.scope,
         keepChannels: last.keepChannels,
-        keepRoles: last.keepRoles
+        keepRoles: last.keepRoles,
+        template: last.template || 'community'
       });
       res.json({ ok: true, ...result });
     })
@@ -1738,7 +1871,7 @@ export function createApp() {
           }
         }
         const config = saveAdminConfig({ username: parsed.username, presence: parsed.presence });
-        applyPresence(client, config.presence);
+        applyEffectivePresence(client);
         await persistAdminConfig(config);
         return res.json(adminOverviewPayload());
       }

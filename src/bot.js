@@ -19,13 +19,13 @@ import { commands, commandMap } from './commands/index.js';
 import { routeComponent, handleMessage, handleMemberAdd, memberRole, reactionroles } from './features/index.js';
 import { ensureFeatureChannels, noteChannelDeleted } from './features/channels.js';
 import { tidyDonutStatsChannel } from './features/donutstats.js';
+import { applyEffectivePresence, ensureVoiceChannel, startPolarMcScheduler } from './features/polarmc.js';
 import { startGiveawayScheduler } from './features/giveaways.js';
 import { startPointsScheduler } from './features/points.js';
 import { startJailScheduler } from './features/jail.js';
 import * as levels from './features/levels.js';
 import {
   DEFAULT_BOT_USERNAME,
-  applyPresence,
   getAdminConfig,
   isGuildAllowed,
   saveAdminConfig
@@ -115,6 +115,17 @@ async function setupGuild(guild) {
     if (donut.panelId) console.log(`[setup] donutstats panel kept in ${guild.name}`);
   } catch (error) {
     console.warn(`[setup] donutstats in ${guild.name}: ${error.message}`);
+  }
+  try {
+    const panel = await levels.refreshLevelsPanel(guild.client, guild, getSettings(guild.id));
+    if (panel.posted) console.log(`[setup] levels panel kept in ${guild.name}`);
+  } catch (error) {
+    console.warn(`[setup] levels panel in ${guild.name}: ${error.message}`);
+  }
+  try {
+    await ensureVoiceChannel(guild);
+  } catch (error) {
+    console.warn(`[setup] polarmc voice channel in ${guild.name}: ${error.message}`);
   }
 }
 
@@ -221,7 +232,7 @@ export async function startBot() {
         /* logged inside */
       }
       await applyAdminUsername();
-      applyPresence(client, getAdminConfig().presence);
+      applyEffectivePresence(client);
       const adminConfig = getAdminConfig();
       for (const guild of client.guilds.cache.values()) {
         if (!isGuildAllowed(guild.id, adminConfig)) {
@@ -235,6 +246,7 @@ export async function startBot() {
       startPointsScheduler(client);
       startJailScheduler(client);
       startLevelBackupScheduler(client);
+      startPolarMcScheduler(client);
       await restoreStickies(client);
       console.log('[bot] ready');
     });

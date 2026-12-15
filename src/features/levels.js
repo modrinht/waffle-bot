@@ -1,7 +1,12 @@
-import { ChannelType } from 'discord.js';
-import { addLevelXp, getLevelRow, getSettings } from '../core/db.js';
+import { ChannelType, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
+import { addLevelXp, getLevelRow, getSettings, saveSettings } from '../core/db.js';
 import { hexToInt } from '../core/settings.js';
 import { scheduleLevelBackup } from './levelbackup.js';
+
+const P = PermissionFlagsBits;
+
+export const LEVELS_CHANNEL_NAME = '🚀︱levels';
+export const LEVELS_PANEL_TITLE = '🏆 Levels';
 
 export const LEVEL_TIERS = [
   { level: 1, name: '🌱 Level 1 | Rookie', label: '🌱 Rookie', color: '#57F287' },
@@ -242,4 +247,155 @@ export function levelSummary(row) {
     nextAt,
     remaining: maxed ? 0 : Math.max(0, nextAt - xp)
   };
+}
+
+export function levelsPanelEmbed() {
+  const embed = new EmbedBuilder()
+    .setColor(hexToInt('#C4C8CE'))
+    .setTitle(LEVELS_PANEL_TITLE)
+    .setDescription(
+      'Earn XP by chatting and hanging out in voice channels. Every level gives you a role — here is every level and how much XP it takes to reach it.'
+    );
+  for (const tier of LEVEL_TIERS) {
+    embed.addFields({
+      name: tier.label,
+      value: `Level ${tier.level} · **${xpForLevel(tier.level).toLocaleString('en-US')} XP**`,
+      inline: true
+    });
+  }
+  return embed;
+}
+
+function isLevelsPanel(message, botId) {
+  return message?.author?.id === botId && message.embeds?.some((embed) => embed.title === LEVELS_PANEL_TITLE);
+}
+
+export function findLevelsChannel(guild, settings) {
+  const id = settings?.levels?.channelId;
+  if (id) {
+    const cached = guild.channels?.cache?.get?.(id);
+    if (cached) return cached;
+  }
+  return (
+    [...(guild.channels?.cache?.values?.() || [])].find(
+      (channel) => channel.type === ChannelType.GuildText && /level/i.test(channel.name || '')
+    ) || null
+  );
+}
+
+async function resolveTextChannel(guild, id) {
+  const cached = guild.channels?.cache?.get?.(id);
+  if (cached) return cached;
+  if (typeof guild.channels?.fetch === 'function') return guild.channels.fetch(id).catch(() => null);
+  return null;
+}
+
+async function fetchRecentMessages(channel) {
+  try {
+    if (!channel?.messages?.fetch) return null;
+    return await channel.messages.fetch({ limit: 50 });
+  } catch {
+    return null;
+  }
+}
+
+// Keeps exactly one levels panel in the channel, pinned at the top.
+export async function postLevelsPanel(client, guild, settings) {
+  const channelId = settings?.levels?.channelId;
+  if (!channelId) throw new Error('Choose a levels channel first.');
+  const channel = await resolveTextChannel(guild, channelId);
+  if (!channel?.isTextBased?.()) throw new Error('The levels channel was not found.');
+  const botId = client?.user?.id || guild.members?.me?.id;
+  const recent = await fetchRecentMessages(channel);
+  const panels = recent
+    ? [...recent.values()]
+        .filter((message) => isLevelsPanel(message, botId))
+        .sort((a, b) => Number(b.createdTimestamp || 0) - Number(a.createdTimestamp || 0))
+    : [];
+  const embed = levelsPanelEmbed();
+  if (panels.length) {
+    const keep = panels[0];
+    for (const extra of panels.slice(1)) await extra.delete?.().catch?.(() => null);
+    const edited = keep.edit ? await keep.edit({ embeds: [embed] }).catch(() => null) : null;
+    if (edited) {
+      await keep.pin?.().catch?.(() => null);
+      return keep;
+    }
+  }
+  const sent = await channel.send({ embeds: [embed] }).catch(() => null);
+  if (sent) await sent.pin?.().catch?.(() => null);
+  return sent;
+}
+
+// The dashboard "Create levels channel" button: reuses the picked channel or
+// any #level channel, otherwise makes a read-only channel and posts the list.
+export async function setupLevelsChannel(guild, client) {
+  const settings = getSettings(guild.id);
+  let channel = settings.levels.channelId ? await resolveTextChannel(guild, settings.levels.channelId) : null;
+  if (!channel?.isTextBased?.()) channel = findLevelsChannel(guild, { levels: { channelId: '' } });
+  let created = false;
+  if (!channel) {
+    const me = guild.members?.me;
+    if (!me?.permissions?.has?.(P.ManageChannels)) {
+      throw new Error('Polar Bot needs the Manage Channels permission.');
+    }
+    const botId = me.id || client?.user?.id;
+    channel = await guild.channels.create({
+      name: LEVELS_CHANNEL_NAME,
+      type: ChannelType.GuildText,
+      topic: 'Every Polar Bot level and the XP needed to reach it.',
+      permissionOverwrites: [
+        {
+          id: guild.roles.everyone.id,
+          allow: [P.ViewChannel, P.ReadMessageHistory, P.UseExternalEmojis],
+          deny: [
+            P.SendMessages,
+            P.SendMessagesInThreads,
+            P.CreatePublicThreads,
+            P.CreatePrivateThreads,
+            P.AddReactions,
+            P.AttachFiles
+          ]
+        },
+        {
+          id: botId,
+          allow: [
+            P.ViewChannel,
+            P.SendMessages,
+            P.ReadMessageHistory,
+            P.EmbedLinks,
+            P.AttachFiles,
+            P.ManageMessages,
+            P.PinMessages
+          ]
+        }
+      ],
+      reason: 'Polar Bot levels channel'
+    });
+    created = true;
+  }
+  const next = JSON.parse(JSON.stringify(getSettings(guild.id)));
+  next.levels = {
+    ...next.levels,
+    channelId: channel.id,
+    announceChannelId: next.levels.announceChannelId || channel.id
+  };
+  saveSettings(guild.id, next);
+  const panel = await postLevelsPanel(client, guild, next).catch(() => null);
+  return {
+    ok: true,
+    channelId: channel.id,
+    channelName: channel.name,
+    created,
+    posted: Boolean(panel)
+  };
+}
+
+export async function refreshLevelsPanel(client, guild, settings) {
+  const current = settings || getSettings(guild.id);
+  if (!current.levels?.channelId) return { posted: false };
+  const channel = await resolveTextChannel(guild, current.levels.channelId);
+  if (!channel?.isTextBased?.()) return { posted: false };
+  const panel = await postLevelsPanel(client, guild, current).catch(() => null);
+  return { posted: Boolean(panel), panelId: panel?.id || null };
 }

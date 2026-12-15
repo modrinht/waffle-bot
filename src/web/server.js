@@ -57,6 +57,7 @@ import { postNotifierPanel } from '../features/notifier.js';
 import { postFunctspotPanel } from '../features/honeypot.js';
 import { postDonutStatsPanel } from '../features/donutstats.js';
 import { ensureFeatureChannels } from '../features/channels.js';
+import { unprivateChannels } from '../features/channel-access.js';
 import { backupAdminConfig, scheduleSettingsBackup } from '../features/levelbackup.js';
 import {
   applyPresence,
@@ -71,7 +72,7 @@ import { syncGuildStickies } from '../features/sticky.js';
 import { commands } from '../commands/index.js';
 import { giveawayComponents, giveawayEmbed, welcomePayload } from '../core/panels.js';
 import { renderWelcomeCard } from '../core/cards.js';
-import { AttachmentBuilder } from 'discord.js';
+import { AttachmentBuilder, PermissionFlagsBits } from 'discord.js';
 import { SqliteSessionStore } from './session-store.js';
 import { REMEMBER_COOKIE, REMEMBER_MAX_AGE, readRemember, seal } from './remember.js';
 import { ADMIN_COOKIE, ADMIN_MAX_AGE, adminKeyMatches, readAdmin, sealAdmin } from './admin-auth.js';
@@ -1411,6 +1412,31 @@ export function createApp() {
         });
       }
       const result = await generateServer(guild, { scope, keepChannels, keepRoles });
+      res.json({ ok: true, ...result });
+    })
+  );
+
+  app.post(
+    '/api/guilds/:id/channels/unprivate',
+    requireAuth,
+    guildAccess,
+    jsonLimit,
+    asyncHandler(async (req, res) => {
+      if (req.session.demo) {
+        return res.json({ ok: true, demo: true, changed: 11, alreadyPublic: 2, keptPrivate: 4, failed: 0, total: 17 });
+      }
+      const guild = liveGuild(req, res);
+      if (!guild) return;
+      if (!guild.members?.me?.permissions?.has?.(PermissionFlagsBits.ManageChannels)) {
+        return res.status(400).json({ error: 'Polar Bot needs Manage Channels to change channel visibility.' });
+      }
+      const result = await unprivateChannels(guild, getSettings(guild.id));
+      addAudit({
+        guildId: guild.id,
+        kind: 'channel-update',
+        actorId: req.session.user.id,
+        summary: `Unprivated channels — opened ${result.changed}, kept ${result.keptPrivate} staff/private hidden`
+      });
       res.json({ ok: true, ...result });
     })
   );

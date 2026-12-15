@@ -1441,6 +1441,11 @@ function generatorView() {
     <div class="foot-actions"><button type="button" class="btn btn-primary" data-action="generate-server">Run generator</button></div>
     ${history}
   </div>
+  <div class="card">
+    <div class="card-head"><h3>Unprivate channels</h3><span class="badge badge-blue">One click</span></div>
+    <div class="card-sub">Opens <strong>View Channel</strong> for <code>@everyone</code> on every channel and category. Read-only and chat channels keep their current permissions — only visibility changes. Staff channels, tickets, claims, jail and bot backup channels stay private.</div>
+    <div class="foot-actions"><button type="button" class="btn" data-action="unprivate-channels">Unprivate channels</button></div>
+  </div>
   <div class="grid-2">
     <div class="card">
       <div class="card-head"><h3>Channels (${channelCount})</h3><span class="hint">${GENERATOR_PLAN.categories.length} categories</span></div>
@@ -3009,6 +3014,28 @@ document.addEventListener('click', async (event) => {
         if (result.createdRoles) parts.push(`created ${result.createdRoles} roles`);
         toast(
           `Generator finished${seconds} — ${parts.join(', ')}${result.errorCount ? ` · ${result.errorCount} skipped` : ''}.`
+        );
+        break;
+      }
+      case 'unprivate-channels': {
+        if (
+          !window.confirm(
+            'Make every channel visible to @everyone except staff channels?\n\nOnly View Channel is opened — read-only and chat permissions stay the same. Staff channels, tickets, claims, jail and bot backup channels stay private.'
+          )
+        ) {
+          break;
+        }
+        const result = await api(`/api/guilds/${state.guildId}/channels/unprivate`, {
+          method: 'POST',
+          body: JSON.stringify({})
+        });
+        const opened = result.changed || 0;
+        const kept = result.keptPrivate || 0;
+        const failed = result.failed ? ` · ${result.failed} failed` : '';
+        toast(
+          result.demo
+            ? `Demo — ${opened} channels unprivated, ${kept} staff/private channels kept hidden.`
+            : `Unprivated ${opened} channel${opened === 1 ? '' : 's'}${failed}${kept ? ` · ${kept} staff/private kept hidden` : ''}.`
         );
         break;
       }

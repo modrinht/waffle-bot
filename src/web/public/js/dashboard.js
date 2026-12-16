@@ -1679,7 +1679,7 @@ function polarmcView() {
           <div class="preview-line"><span class="muted">Bot status</span><strong>Watching ${esc(label)}</strong></div>
           <div class="preview-line"><span class="muted">Voice channel</span><strong>🔊 ${esc(label)} <span class="badge badge-blue">visible · locked</span></strong></div>
         </div>
-        <span class="help">The count comes from <code>polarmc.net</code> using the public Minecraft server list. Nobody needs to be in the voice channel to see the number.</span>
+        <span class="help">The count comes from <code>n-cal-6.folium.host:25568</code> using the public Minecraft server list. Nobody needs to be in the voice channel to see the number.</span>
       </div>
     </div>
     <aside class="preview" id="preview"></aside>
@@ -1696,7 +1696,7 @@ function polarmcPreview() {
   const vc = pm.voiceChannel
     ? `<div class="dc-voice"><span>🔊</span><div><strong>${esc(label)}</strong><div class="small muted">Everyone can see · nobody can join</div></div></div>`
     : '<div class="small muted">Voice channel is off.</div>';
-  return previewCard('PolarMC count', `${status}<div style="height:10px"></div>${vc}`, 'Count updates from polarmc.net every minute.');
+  return previewCard('PolarMC count', `${status}<div style="height:10px"></div>${vc}`, 'Count updates from n-cal-6.folium.host:25568 every minute.');
 }
 
 function pointsView() {

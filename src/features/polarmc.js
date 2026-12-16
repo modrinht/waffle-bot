@@ -2,7 +2,7 @@ import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { getSettings, saveSettings } from '../core/db.js';
 import { applyPresence, getAdminConfig } from './admin.js';
 
-export const POLARMC_HOST = 'polarmc.net';
+export const POLARMC_HOST = 'n-cal-6.folium.host:25568';
 export const POLARMC_API = `https://api.mcsrvstat.us/3/${POLARMC_HOST}`;
 const POLL_MS = 60_000;
 // Discord only allows 2 channel renames per 10 minutes, so the voice channel
